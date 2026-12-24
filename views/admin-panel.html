@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Control — Two Strangers BD Live</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+  <style>
+    .admin-wrap { min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: 24px 14px 48px; }
+    .admin-card { width: 100%; max-width: 960px; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-card); }
+    .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 22px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
+    .admin-title { font-size: 0.98rem; font-weight: 700; color: var(--heading); display: flex; align-items: center; gap: 8px; }
+    .btn-admin-lock { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--heading); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+
+    .admin-tabs { display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--surface-soft); overflow-x: auto; }
+    .tab-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .tab-btn.active { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+    .tab-badge { background: #e03e52; color: #fff; font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+    .tab-badge.amber { background: #d97706; }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .stat-cell { padding: 18px 20px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
+    .stat-cell:nth-child(3n) { border-right: none; }
+    .stat-label { font-family: ui-monospace, monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .stat-value { font-size: 1.7rem; font-weight: 800; color: var(--heading); }
+    .stat-value.highlight { color: var(--signal); }
+    .stat-value.danger { color: #e03e52; }
+    .stat-sub { font-size: 0.74rem; color: var(--text-muted); }
+
+    .panel-section { padding: 18px 20px; border-bottom: 1px solid var(--border); }
+    .panel-section h3 { font-size: 0.9rem; font-weight: 700; color: var(--heading); margin-bottom: 10px; }
+
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .search-input, .select-input { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-family: inherit; font-size: 0.84rem; outline: none; }
+    .search-input { flex: 1; min-width: 180px; }
+
+    .btn-sm { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-sm:hover { opacity: 0.9; }
+    .btn-sm.primary { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+    .btn-sm.danger { background: #e03e52; border-color: #e03e52; color: #fff; }
+    .btn-sm.warn { background: #d97706; border-color: #d97706; color: #fff; }
+
+    .list-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .item-card { border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
+    .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .item-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.78rem; color: var(--text-muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--heading); font-weight: 600; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+    .pill.open { background: rgba(224,62,82,0.16); color: #ff6b7d; }
+    .pill.banned { background: rgba(224,62,82,0.28); color: #ff8a98; }
+    .pill.dismissed { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+    .pill.reason { background: rgba(217,119,6,0.2); color: #fbbf24; }
+    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .load-more-wrap { display: flex; justify-content: center; margin-top: 14px; }
+    .empty-note { text-align: center; padding: 26px 12px; color: var(--text-muted); font-size: 0.84rem; }
+    .admin-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--surface-soft); font-family: ui-monospace, monospace; font-size: 0.74rem; color: var(--text-muted); }
+
+    .chat-modal-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .chat-modal-overlay.hidden { display: none; }
+    .chat-modal-card { width: 100%; max-width: 640px; max-height: 86dvh; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
+    .chat-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
+    .chat-modal-meta { padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+    .chat-modal-msgs { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+    .t-msg { max-width: 84%; padding: 8px 12px; border-radius: 12px; font-size: 0.84rem; line-height: 1.42; word-break: break-word; }
+    .t-msg.reported { align-self: flex-start; background: rgba(224,62,82,0.16); border: 1px solid rgba(224,62,82,0.35); color: var(--heading); }
+    .t-msg.reporter { align-self: flex-end; background: rgba(0,107,79,0.22); border: 1px solid rgba(0,107,79,0.45); color: var(--heading); }
+    .t-meta { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 2px; font-weight: 700; }
+    .chat-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface-soft); }
+
+    @media (max-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .stat-cell:nth-child(3n) { border-right: 1px solid var(--border); }
+      .stat-cell:nth-child(2n) { border-right: none; }
+    }
+    @media (max-width: 460px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .stat-cell { border-right: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="admin-wrap">
+    <section class="admin-card">
+      <div class="admin-head">
+        <div class="admin-title"><span class="live-dot"></span><span>Two Strangers BD Live · Admin Control</span></div>
+        <button type="button" id="lockBtn" class="btn-admin-lock">Lock</button>
+      </div>
+
+      <nav class="admin-tabs">
+        <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
+        <button type="button" class="tab-btn" data-tab="manual">User Reports <span class="tab-badge hidden" id="manualBadge">0</span></button>
+        <button type="button" class="tab-btn" data-tab="auto">Auto Flags <span class="tab-badge amber hidden" id="autoBadge">0</span></button>
+        <button type="button" class="tab-btn" data-tab="rooms">Active Rooms</button>
+        <button type="button" class="tab-btn" data-tab="bans">IP Bans</button>
+      </nav>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div class="tab-pane active" id="pane-overview">
+        <div class="stats-grid">
+          <div class="stat-cell"><span class="stat-label">Real Online Users</span><span class="stat-value highlight" id="realOnline">0</span><span class="stat-sub">Live WebSocket connections</span></div>
+          <div class="stat-cell"><span class="stat-label">Real Active Chats</span><span class="stat-value" id="activeRooms">0</span><span class="stat-sub"><span id="realChatting">0</span> users chatting</span></div>
+          <div class="stat-cell"><span class="stat-label">User Reports (Manual)</span><span class="stat-value danger" id="openManualCount">0</span><span class="stat-sub">Auto Flags: <strong id="openAutoCount">0</strong></span></div>
+          <div class="stat-cell"><span class="stat-label">Total Visits</span><span class="stat-value highlight" id="totalVisits">0</span><span class="stat-sub">All-time real visitors</span></div>
+          <div class="stat-cell"><span class="stat-label">Today's Visits</span><span class="stat-value" id="todayVisits">0</span><span class="stat-sub">Unique today: <strong id="todayUnique">0</strong></span></div>
+          <div class="stat-cell"><span class="stat-label">Waiting Queue</span><span class="stat-value" id="waitingTotal">0</span><span class="stat-sub">BD: <strong id="waitingBD">0</strong> · Global: <strong id="waitingGlobal">0</strong></span></div>
+          <div class="stat-cell"><span class="stat-label">Active IP Bans</span><span class="stat-value" id="quietZoneActive">0</span><span class="stat-sub">Quiet Zone / banned IPs</span></div>
+          <div class="stat-cell"><span class="stat-label">Public Display</span><span class="stat-value" id="displayedOnline">0</span><span class="stat-sub">Shown to visitors</span></div>
+          <div class="stat-cell"><span class="stat-label">Server Health</span><span class="stat-value" id="memoryMB">0 MB</span><span class="stat-sub">Uptime: <strong id="uptimeText">0s</strong></span></div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Broadcast Announcement to All Online Users</h3>
+          <form id="broadcastForm" class="toolbar" style="margin-bottom:0;">
+            <input type="text" id="broadcastInput" class="search-input" maxlength="280" placeholder="Write a notice (e.g. Please keep chats respectful)..." />
+            <button type="submit" class="btn-sm primary">Send Notice</button>
+          </form>
+          <div id="broadcastStatus" class="stat-sub" style="margin-top:6px;"></div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Security · Change Admin PIN</h3>
+          <form id="changePinForm" class="toolbar" style="margin-bottom:0;" autocomplete="off">
+            <input type="password" id="newPinInput" class="search-input" minlength="6" maxlength="32" placeholder="Enter new PIN (min 6 characters)..." required />
+            <input type="password" id="confirmPinInput" class="search-input" minlength="6" maxlength="32" placeholder="Confirm new PIN..." required />
+            <button type="submit" class="btn-sm warn">Update PIN</button>
+          </form>
+          <div id="changePinStatus" class="stat-sub" style="margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MANUAL USER REPORTS -->
+      <div class="tab-pane" id="pane-manual">
+        <div class="panel-section">
+          <h3>Manual User Reports <span class="stat-sub" id="manualTotalLabel"></span></h3>
+          <div class="toolbar">
+            <input type="text" id="manualSearch" class="search-input" placeholder="Search by IP, country, reason, or text..." />
+            <button type="button" id="refreshManualBtn" class="btn-sm">Refresh</button>
+          </div>
+          <div id="manualList" class="list-wrap"></div>
+          <div class="load-more-wrap"><button type="button" id="manualMoreBtn" class="btn-sm hidden">Load more (20)</button></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: AUTO FLAGS -->
+      <div class="tab-pane" id="pane-auto">
+        <div class="panel-section">
+          <h3>Auto-Flagged Chats (Phone / Link / Social) <span class="stat-sub" id="autoTotalLabel"></span></h3>
+          <div class="toolbar">
+            <input type="text" id="autoSearch" class="search-input" placeholder="Search by IP, country, auto_phone, auto_link, auto_social..." />
+            <button type="button" id="refreshAutoBtn" class="btn-sm">Refresh</button>
+          </div>
+          <div id="autoList" class="list-wrap"></div>
+          <div class="load-more-wrap"><button type="button" id="autoMoreBtn" class="btn-sm hidden">Load more (20)</button></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: ACTIVE ROOMS -->
+      <div class="tab-pane" id="pane-rooms">
+        <div class="panel-section">
+          <h3>Live Active Rooms <span class="stat-sub" id="roomsTotalLabel"></span></h3>
+          <div class="toolbar">
+            <input type="text" id="roomSearch" class="search-input" placeholder="Search by IP, country, or room ID..." />
+            <button type="button" id="refreshRoomsBtn" class="btn-sm">Refresh</button>
+          </div>
+          <div id="roomsList" class="list-wrap"></div>
+          <div class="load-more-wrap"><button type="button" id="roomsMoreBtn" class="btn-sm hidden">Load more (25)</button></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: IP BANS -->
+      <div class="tab-pane" id="pane-bans">
+        <div class="panel-section">
+          <h3>Manual IP Ban / Quiet Zone</h3>
+          <form id="banForm" class="toolbar">
+            <input type="text" id="banIpInput" class="search-input" placeholder="Enter IP address (e.g. 103.x.x.x)" required />
+            <select id="banMinutesSelect" class="select-input">
+              <option value="15">15 min</option>
+              <option value="60" selected>1 hour</option>
+              <option value="1440">24 hours</option>
+              <option value="10080">7 days</option>
+              <option value="43200">30 days</option>
+            </select>
+            <button type="submit" class="btn-sm danger">Ban IP</button>
+          </form>
+
+          <h3 style="margin-top:16px;">Currently Banned / Quiet Zone IPs</h3>
+          <div class="toolbar">
+            <input type="text" id="banSearch" class="search-input" placeholder="Search banned IP..." />
+            <button type="button" id="refreshBansBtn" class="btn-sm">Refresh</button>
+          </div>
+          <div id="bansList" class="list-wrap"></div>
+        </div>
+      </div>
+
+      <div class="admin-foot">
+        <span id="lastUpdated">Updating...</span>
+        <a href="/" style="color:var(--heading);text-decoration:none;">← Back to site</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- STABLE CHAT REVIEW MODAL -->
+  <div id="chatModal" class="chat-modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="chat-modal-card">
+      <div class="chat-modal-head">
+        <div>
+          <strong id="cmTitle" style="color:var(--heading);font-size:0.94rem;">Reported Chat</strong>
+          <span id="cmBadge" class="pill reason" style="margin-left:8px;"></span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="cmRefreshBtn" class="btn-sm">Refresh</button>
+          <button type="button" id="cmCloseBtn" class="btn-sm">✕ Close</button>
+        </div>
+      </div>
+      <div class="chat-modal-meta" id="cmMeta"></div>
+      <div class="chat-modal-msgs" id="cmMsgs"></div>
+      <div class="chat-modal-foot">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="cmBan1h" class="btn-sm warn">Ban 1h</button>
+          <button type="button" id="cmBan24h" class="btn-sm danger">Ban 24h</button>
+          <button type="button" id="cmDismiss" class="btn-sm">Dismiss</button>
+        </div>
+        <span class="stat-sub" id="cmStatusNote"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const lockBtn = document.getElementById('lockBtn');
+      const manualBadge = document.getElementById('manualBadge');
+      const autoBadge = document.getElementById('autoBadge');
+      const chatModal = document.getElementById('chatModal');
+      const cmTitle = document.getElementById('cmTitle');
+      const cmBadge = document.getElementById('cmBadge');
+      const cmMeta = document.getElementById('cmMeta');
+      const cmMsgs = document.getElementById('cmMsgs');
+      const cmStatusNote = document.getElementById('cmStatusNote');
+
+      let activePin = sessionStorage.getItem('tslive_admin_pin') || '';
+      let activeTab = 'overview';
+      let currentModalReport = null;
+      let manualPage = 1;
+      let autoPage = 1;
+      let roomsPage = 1;
+
+      const fmtUp = (s) => s >= 3600 ? `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m` : s >= 60 ? `${Math.floor(s/60)}m ${s%60}s` : `${s}s`;
+      const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      function lock() {
+        sessionStorage.removeItem('tslive_admin_pin');
+        location.reload();
+      }
+
+      async function api(url, opts = {}) {
+        const r = await fetch(url, {
+          ...opts,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': activePin,
+            ...(opts.headers || {})
+          },
+          cache: 'no-store'
+        });
+        if (r.status === 401 || r.status === 403) { lock(); throw new Error('Unauthorized'); }
+        if (r.status === 429) { const e = new Error('Server rate-limited (429). Retrying...'); e.code = 429; throw e; }
+        if (!r.ok) { const e = new Error(`Error (${r.status})`); e.code = r.status; throw e; }
+        return r.json();
+      }
+
+      function renderStats(d) {
+        document.getElementById('realOnline').textContent = d.realOnline.toLocaleString();
+        document.getElementById('displayedOnline').textContent = d.displayedOnline.toLocaleString();
+        document.getElementById('totalVisits').textContent = (d.totalVisits || 0).toLocaleString();
+        document.getElementById('todayVisits').textContent = (d.todayVisits || 0).toLocaleString();
+        document.getElementById('todayUnique').textContent = (d.todayUnique || 0).toLocaleString();
+        document.getElementById('activeRooms').textContent = d.activeRooms.toLocaleString();
+        document.getElementById('realChatting').textContent = d.realChatting.toLocaleString();
+        document.getElementById('waitingTotal').textContent = d.waitingTotal.toLocaleString();
+        document.getElementById('waitingGlobal').textContent = d.waitingGlobal;
+        document.getElementById('waitingBD').textContent = d.waitingBD;
+        document.getElementById('quietZoneActive').textContent = d.quietZoneActive;
+        document.getElementById('openManualCount').textContent = d.openManualReportsCount || 0;
+        document.getElementById('openAutoCount').textContent = d.openAutoFlagsCount || 0;
+        document.getElementById('memoryMB').textContent = `${d.memoryMB} MB`;
+        document.getElementById('uptimeText').textContent = fmtUp(d.uptimeSeconds);
+        document.getElementById('lastUpdated').textContent = 'Live · ' + new Date().toLocaleTimeString();
+
+        const mN = d.openManualReportsCount || 0;
+        manualBadge.textContent = mN;
+        manualBadge.classList.toggle('hidden', mN <= 0);
+
+        const aN = d.openAutoFlagsCount || 0;
+        autoBadge.textContent = aN;
+        autoBadge.classList.toggle('hidden', aN <= 0);
+      }
+
+      async function openReportModal(reportId) {
+        chatModal.classList.remove('hidden');
+        cmMsgs.innerHTML = '<div class="empty-note">Loading chat...</div>';
+        cmStatusNote.textContent = '';
+        try {
+          const { report } = await api(`/api/admin/reports/${encodeURIComponent(reportId)}`);
+          currentModalReport = report;
+          cmTitle.textContent = report.source === 'manual' ? 'Manual User Report' : 'Auto-Flagged Chat';
+          cmBadge.textContent = report.reason;
+          cmMeta.innerHTML = `
+            <span>Status: <span class="pill ${esc(report.status)}">${esc(report.status)}</span></span>
+            <span>Reported IP: <strong class="mono">${esc(report.reportedIp)}</strong> (${esc(report.reportedCountry)})</span>
+            <span>Reporter: <strong class="mono">${esc(report.reporterIp)}</strong> (${esc(report.reporterCountry)})</span>
+            <span>Messages: <strong>${report.messages.length}</strong></span>
+          `;
+          cmMsgs.innerHTML = '';
+          if (!report.messages || !report.messages.length) {
+            cmMsgs.innerHTML = '<div class="empty-note">No messages were sent before this report.</div>';
+          } else {
+            report.messages.forEach((m) => {
+              const div = document.createElement('div');
+              div.className = `t-msg ${m.role === 'reporter' ? 'reporter' : 'reported'}`;
+              div.innerHTML = `<div class="t-meta">${m.role === 'reporter' ? 'Partner / Reporter' : 'Reported User'} · ${fmtTime(m.timestamp)}</div><div>${esc(m.text)}</div>`;
+              cmMsgs.appendChild(div);
+            });
+            cmMsgs.scrollTop = cmMsgs.scrollHeight;
+          }
+        } catch (err) {
+          cmMsgs.innerHTML = `<div class="empty-note">${esc(err.message || 'Could not load report')}</div>`;
+        }
+      }
+
+      function buildReportCard(rep) {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-top">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
+                <span class="pill ${esc(rep.status)}">${esc(rep.status)}</span>
+                <span class="pill reason">${esc(rep.reason)}</span>
+                <span class="stat-sub">${fmtTime(rep.timestamp)}</span>
+              </div>
+              <div class="item-meta">
+                <span>Reported IP: <strong class="mono">${esc(rep.reportedIp)}</strong> (${esc(rep.reportedCountry)})</span>
+                <span>Reporter: <strong class="mono">${esc(rep.reporterIp)}</strong> (${esc(rep.reporterCountry)})</span>
+                <span>Msgs: <strong>${rep.messageCount}</strong></span>
+              </div>
+            </div>
+            <div class="item-actions">
+              <button type="button" class="btn-sm primary btn-view">View Chat (${rep.messageCount})</button>
+              <button type="button" class="btn-sm warn btn-ban-1h">Ban 1h</button>
+              <button type="button" class="btn-sm danger btn-ban-24h">Ban 24h</button>
+              <button type="button" class="btn-sm btn-dismiss">Dismiss</button>
+            </div>
+          </div>
+        `;
+        card.querySelector('.btn-view').addEventListener('click', () => openReportModal(rep.id));
+        card.querySelector('.btn-ban-1h').addEventListener('click', async () => {
+          await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: rep.reportedIp, minutes: 60 }) });
+          await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
+          card.querySelector('.pill').className = 'pill banned';
+          card.querySelector('.pill').textContent = 'banned';
+        });
+        card.querySelector('.btn-ban-24h').addEventListener('click', async () => {
+          await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: rep.reportedIp, minutes: 1440 }) });
+          await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
+          card.querySelector('.pill').className = 'pill banned';
+          card.querySelector('.pill').textContent = 'banned';
+        });
+        card.querySelector('.btn-dismiss').addEventListener('click', async () => {
+          await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'dismissed' }) });
+          card.querySelector('.pill').className = 'pill dismissed';
+          card.querySelector('.pill').textContent = 'dismissed';
+        });
+        return card;
+      }
+
+      async function loadReportType(type, reset = true) {
+        const isManual = type === 'manual';
+        const searchEl = document.getElementById(isManual ? 'manualSearch' : 'autoSearch');
+        const listEl = document.getElementById(isManual ? 'manualList' : 'autoList');
+        const moreBtn = document.getElementById(isManual ? 'manualMoreBtn' : 'autoMoreBtn');
+        const totalEl = document.getElementById(isManual ? 'manualTotalLabel' : 'autoTotalLabel');
+
+        if (reset) {
+          if (isManual) manualPage = 1; else autoPage = 1;
+          listEl.innerHTML = '<div class="empty-note">Loading...</div>';
+        }
+        const page = isManual ? manualPage : autoPage;
+        const q = encodeURIComponent(searchEl.value.trim());
+        const data = await api(`/api/admin/reports?type=${type}&page=${page}&limit=20&q=${q}`);
+        totalEl.textContent = `(${data.total} total)`;
+        if (reset) listEl.innerHTML = '';
+
+        if (!data.reports || !data.reports.length) {
+          if (reset) listEl.innerHTML = `<div class="empty-note">No ${isManual ? 'manual user reports' : 'auto-flagged chats'} found.</div>`;
+        } else {
+          data.reports.forEach((rep) => listEl.appendChild(buildReportCard(rep)));
+        }
+        moreBtn.classList.toggle('hidden', !data.hasMore);
+      }
+
+      async function loadRooms(reset = true) {
+        const listEl = document.getElementById('roomsList');
+        const moreBtn = document.getElementById('roomsMoreBtn');
+        const totalEl = document.getElementById('roomsTotalLabel');
+        if (reset) { roomsPage = 1; listEl.innerHTML = '<div class="empty-note">Loading...</div>'; }
+        const q = encodeURIComponent(document.getElementById('roomSearch').value.trim());
+        const data = await api(`/api/admin/rooms?page=${roomsPage}&limit=25&q=${q}`);
+        totalEl.textContent = `(${data.total} active)`;
+        if (reset) listEl.innerHTML = '';
+        if (!data.rooms || !data.rooms.length) {
+          if (reset) listEl.innerHTML = '<div class="empty-note">No active rooms right now.</div>';
+        } else {
+          data.rooms.forEach((rm) => {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            const u1 = rm.users[0] || { ip: '?', country: 'Global' };
+            const u2 = rm.users[1] || { ip: '?', country: 'Global' };
+            card.innerHTML = `
+              <div class="item-top">
+                <div>
+                  <div class="mono" style="font-size:0.8rem;margin-bottom:4px;">${esc(rm.roomId)}</div>
+                  <div class="item-meta">
+                    <span>User A: <strong class="mono">${esc(u1.ip)}</strong> (${esc(u1.country)})</span>
+                    <span>User B: <strong class="mono">${esc(u2.ip)}</strong> (${esc(u2.country)})</span>
+                    <span>Duration: <strong>${fmtUp(rm.durationSeconds)}</strong></span>
+                    <span>Msgs: <strong>${rm.msgCount}</strong></span>
+                  </div>
+                </div>
+                <div class="item-actions">
+                  <button type="button" class="btn-sm danger btn-end-room">Force End</button>
+                </div>
+              </div>
+            `;
+            card.querySelector('.btn-end-room').addEventListener('click', async () => {
+              await api(`/api/admin/rooms/${encodeURIComponent(rm.roomId)}/end`, { method: 'POST' });
+              card.remove();
+            });
+            listEl.appendChild(card);
+          });
+        }
+        moreBtn.classList.toggle('hidden', !data.hasMore);
+      }
+
+      async function loadBans() {
+        const q = encodeURIComponent(document.getElementById('banSearch').value.trim());
+        const data = await api(`/api/admin/bans?q=${q}`);
+        const wrap = document.getElementById('bansList');
+        if (!data.bans || !data.bans.length) {
+          wrap.innerHTML = '<div class="empty-note">No active IP bans right now.</div>';
+          return;
+        }
+        wrap.innerHTML = '';
+        data.bans.forEach((b) => {
+          const card = document.createElement('div');
+          card.className = 'item-card';
+          card.innerHTML = `
+            <div class="item-top">
+              <div class="item-meta">
+                <span>IP: <strong class="mono">${esc(b.ip)}</strong></span>
+                <span>Reports: <strong>${b.reports}</strong></span>
+                <span>Remaining: <strong>${fmtUp(b.remainingSeconds)}</strong></span>
+              </div>
+              <div class="item-actions">
+                <button type="button" class="btn-sm primary btn-unban">Unban</button>
+              </div>
+            </div>
+          `;
+          card.querySelector('.btn-unban').addEventListener('click', async () => {
+            await api('/api/admin/unban', { method: 'POST', body: JSON.stringify({ ip: b.ip }) });
+            loadBans();
+          });
+          wrap.appendChild(card);
+        });
+      }
+
+      function pollStatsOnly() {
+        if (document.hidden || !activePin) return;
+        api('/api/admin/stats')
+          .then(renderStats)
+          .catch((err) => {
+            if (err && err.code !== 401) {
+              document.getElementById('lastUpdated').textContent = err.message || 'Retrying...';
+            }
+          });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${activeTab}`));
+          if (activeTab === 'manual') loadReportType('manual', true).catch(() => {});
+          else if (activeTab === 'auto') loadReportType('auto', true).catch(() => {});
+          else if (activeTab === 'rooms') loadRooms(true).catch(() => {});
+          else if (activeTab === 'bans') loadBans().catch(() => {});
+        });
+      });
+
+      document.getElementById('refreshManualBtn').addEventListener('click', () => loadReportType('manual', true).catch(() => {}));
+      document.getElementById('manualSearch').addEventListener('input', () => loadReportType('manual', true).catch(() => {}));
+      document.getElementById('manualMoreBtn').addEventListener('click', () => { manualPage++; loadReportType('manual', false).catch(() => {}); });
+
+      document.getElementById('refreshAutoBtn').addEventListener('click', () => loadReportType('auto', true).catch(() => {}));
+      document.getElementById('autoSearch').addEventListener('input', () => loadReportType('auto', true).catch(() => {}));
+      document.getElementById('autoMoreBtn').addEventListener('click', () => { autoPage++; loadReportType('auto', false).catch(() => {}); });
+
+      document.getElementById('refreshRoomsBtn').addEventListener('click', () => loadRooms(true).catch(() => {}));
+      document.getElementById('roomSearch').addEventListener('input', () => loadRooms(true).catch(() => {}));
+      document.getElementById('roomsMoreBtn').addEventListener('click', () => { roomsPage++; loadRooms(false).catch(() => {}); });
+
+      document.getElementById('refreshBansBtn').addEventListener('click', () => loadBans().catch(() => {}));
+      document.getElementById('banSearch').addEventListener('input', () => loadBans().catch(() => {}));
+
+      document.getElementById('cmCloseBtn').addEventListener('click', () => chatModal.classList.add('hidden'));
+      chatModal.addEventListener('click', (e) => { if (e.target === chatModal) chatModal.classList.add('hidden'); });
+      document.getElementById('cmRefreshBtn').addEventListener('click', () => {
+        if (currentModalReport) openReportModal(currentModalReport.id);
+      });
+      document.getElementById('cmBan1h').addEventListener('click', async () => {
+        if (!currentModalReport) return;
+        await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: currentModalReport.reportedIp, minutes: 60 }) });
+        await api(`/api/admin/reports/${currentModalReport.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
+        cmStatusNote.textContent = 'Banned for 1 hour!';
+      });
+      document.getElementById('cmBan24h').addEventListener('click', async () => {
+        if (!currentModalReport) return;
+        await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: currentModalReport.reportedIp, minutes: 1440 }) });
+        await api(`/api/admin/reports/${currentModalReport.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
+        cmStatusNote.textContent = 'Banned for 24 hours!';
+      });
+      document.getElementById('cmDismiss').addEventListener('click', async () => {
+        if (!currentModalReport) return;
+        await api(`/api/admin/reports/${currentModalReport.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'dismissed' }) });
+        cmStatusNote.textContent = 'Dismissed.';
+      });
+
+      document.getElementById('banForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ip = document.getElementById('banIpInput').value.trim();
+        const minutes = Number(document.getElementById('banMinutesSelect').value);
+        if (!ip) return;
+        await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip, minutes }) });
+        document.getElementById('banIpInput').value = '';
+        loadBans();
+      });
+
+      document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('broadcastInput');
+        const msg = input.value.trim();
+        if (!msg) return;
+        const res = await api('/api/admin/broadcast', { method: 'POST', body: JSON.stringify({ message: msg }) });
+        input.value = '';
+        document.getElementById('broadcastStatus').textContent = `Sent to ${res.deliveredTo} online users!`;
+        setTimeout(() => { document.getElementById('broadcastStatus').textContent = ''; }, 4000);
+      });
+
+      document.getElementById('changePinForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById('newPinInput').value.trim();
+        const p2 = document.getElementById('confirmPinInput').value.trim();
+        const statusEl = document.getElementById('changePinStatus');
+        if (p1.length < 6) { statusEl.textContent = 'PIN must be at least 6 characters.'; return; }
+        if (p1 !== p2) { statusEl.textContent = 'PINs do not match!'; return; }
+        await api('/api/admin/change-pin', { method: 'POST', body: JSON.stringify({ newPin: p1 }) });
+        activePin = p1;
+        sessionStorage.setItem('tslive_admin_pin', p1);
+        document.getElementById('newPinInput').value = '';
+        document.getElementById('confirmPinInput').value = '';
+        statusEl.textContent = 'Admin PIN updated & saved!';
+        setTimeout(() => { statusEl.textContent = ''; }, 4000);
+      });
+
+      lockBtn.addEventListener('click', lock);
+      pollStatsOnly();
+      setInterval(pollStatsOnly, 10000);
+    })();
+  </script>
+</body>
+</html>

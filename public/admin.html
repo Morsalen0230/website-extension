@@ -4,468 +4,77 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin Moderation — Two Strangers BD Website</title>
+  <title>Admin — Two Strangers BD Live</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
   <style>
-    .admin-wrap { min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: 24px 14px 48px; }
-    .admin-card { width: 100%; max-width: 920px; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-card); }
-    .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 22px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
-    .admin-title { font-size: 0.98rem; font-weight: 700; color: var(--heading); display: flex; align-items: center; gap: 8px; }
-    .pin-body { padding: 36px 24px; display: flex; flex-direction: column; gap: 14px; max-width: 340px; margin: 0 auto; }
-    .pin-input { width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-family: ui-monospace, monospace; font-size: 1.05rem; letter-spacing: 0.16em; text-align: center; outline: none; }
-    .pin-error { color: var(--danger); font-size: 0.82rem; text-align: center; min-height: 18px; }
-    .btn-admin-unlock { height: 44px; border-radius: 999px; border: none; background: var(--emerald); color: #fff; font-weight: 700; cursor: pointer; }
-    .btn-admin-lock { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--heading); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
-
-    .admin-tabs { display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--surface-soft); overflow-x: auto; }
-    .tab-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-    .tab-btn.active { background: var(--emerald); border-color: var(--emerald); color: #fff; }
-    .tab-badge { background: #e03e52; color: #fff; font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
-
-    .tab-pane { display: none; }
-    .tab-pane.active { display: block; }
-
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
-    .stat-cell { padding: 18px 20px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
-    .stat-cell:nth-child(3n) { border-right: none; }
-    .stat-label { font-family: ui-monospace, monospace; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-    .stat-value { font-size: 1.7rem; font-weight: 800; color: var(--heading); }
-    .stat-value.highlight { color: var(--signal); }
-    .stat-value.danger { color: #e03e52; }
-    .stat-sub { font-size: 0.74rem; color: var(--text-muted); }
-
-    .panel-section { padding: 18px 20px; border-bottom: 1px solid var(--border); }
-    .panel-section h3 { font-size: 0.9rem; font-weight: 700; color: var(--heading); margin-bottom: 10px; }
-
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .search-input, .select-input { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-family: inherit; font-size: 0.84rem; outline: none; }
-    .search-input { flex: 1; min-width: 180px; }
-
-    .btn-sm { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-    .btn-sm:hover { opacity: 0.9; }
-    .btn-sm.primary { background: var(--emerald); border-color: var(--emerald); color: #fff; }
-    .btn-sm.danger { background: #e03e52; border-color: #e03e52; color: #fff; }
-    .btn-sm.warn { background: #d97706; border-color: #d97706; color: #fff; }
-
-    .list-wrap { display: flex; flex-direction: column; gap: 10px; }
-    .item-card { border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 10px; }
-    .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .item-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.78rem; color: var(--text-muted); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--heading); font-weight: 600; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
-    .pill.open { background: rgba(224,62,82,0.16); color: #ff6b7d; }
-    .pill.banned { background: rgba(224,62,82,0.28); color: #ff8a98; }
-    .pill.dismissed { background: rgba(255,255,255,0.08); color: var(--text-muted); }
-    .pill.reason { background: rgba(217,119,6,0.2); color: #fbbf24; }
-    .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .transcript-box { margin-top: 6px; padding: 12px; border-radius: 10px; background: var(--card-bg); border: 1px solid var(--border); max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
-    .t-msg { max-width: 84%; padding: 7px 11px; border-radius: 10px; font-size: 0.82rem; line-height: 1.4; }
-    .t-msg.reported { align-self: flex-start; background: rgba(224,62,82,0.16); border: 1px solid rgba(224,62,82,0.35); color: var(--heading); }
-    .t-msg.reporter { align-self: flex-end; background: rgba(0,107,79,0.22); border: 1px solid rgba(0,107,79,0.45); color: var(--heading); }
-    .t-meta { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 2px; font-weight: 700; }
-
-    .empty-note { text-align: center; padding: 26px 12px; color: var(--text-muted); font-size: 0.84rem; }
-    .admin-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--surface-soft); font-family: ui-monospace, monospace; font-size: 0.74rem; color: var(--text-muted); }
-
-    @media (max-width: 680px) {
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
-      .stat-cell:nth-child(3n) { border-right: 1px solid var(--border); }
-      .stat-cell:nth-child(2n) { border-right: none; }
-    }
-    @media (max-width: 460px) {
-      .stats-grid { grid-template-columns: 1fr; }
-      .stat-cell { border-right: none !important; }
-    }
+    .gate-wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 14px; }
+    .gate-card { width: 100%; max-width: 360px; background: var(--card-bg); border: 1px solid var(--border-strong); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-card); }
+    .gate-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface-soft); font-size: 0.94rem; font-weight: 700; color: var(--heading); display: flex; align-items: center; gap: 8px; }
+    .gate-body { padding: 28px 22px; display: flex; flex-direction: column; gap: 13px; }
+    .gate-label { font-family: ui-monospace, monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); text-align: center; }
+    .gate-input { width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--heading); font-family: ui-monospace, monospace; font-size: 1.05rem; letter-spacing: 0.16em; text-align: center; outline: none; }
+    .gate-btn { height: 44px; border-radius: 999px; border: none; background: var(--emerald); color: #fff; font-weight: 700; cursor: pointer; }
+    .gate-err { color: var(--danger); font-size: 0.82rem; text-align: center; min-height: 18px; }
   </style>
 </head>
 <body>
-  <main class="admin-wrap">
-    <section class="admin-card">
-      <div class="admin-head">
-        <div class="admin-title"><span class="live-dot"></span><span>Two Strangers BD Website · Admin Control</span></div>
-        <button type="button" id="lockBtn" class="btn-admin-lock hidden">Lock</button>
-      </div>
-
-      <form id="pinForm" class="pin-body" autocomplete="off">
-        <label for="pinInput" class="stat-label" style="text-align:center;">Enter Admin PIN</label>
-        <input type="password" id="pinInput" class="pin-input" inputmode="numeric" placeholder="••••••••" required autofocus />
-        <button type="submit" class="btn-admin-unlock">Unlock Dashboard</button>
-        <div id="pinError" class="pin-error"></div>
+  <main class="gate-wrap" id="gateWrap">
+    <section class="gate-card">
+      <div class="gate-head"><span class="live-dot"></span><span>Admin Access</span></div>
+      <form id="pinForm" class="gate-body" autocomplete="off">
+        <label for="pinInput" class="gate-label">Enter PIN</label>
+        <input type="password" id="pinInput" class="gate-input" placeholder="••••••••" required autofocus />
+        <button type="submit" class="gate-btn" id="unlockBtn">Unlock</button>
+        <div id="pinError" class="gate-err"></div>
       </form>
-
-      <div id="dashboardBody" class="hidden">
-        <nav class="admin-tabs">
-          <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
-          <button type="button" class="tab-btn" data-tab="reports">Reports <span class="tab-badge hidden" id="reportsBadge">0</span></button>
-          <button type="button" class="tab-btn" data-tab="rooms">Active Rooms</button>
-          <button type="button" class="tab-btn" data-tab="bans">IP Bans</button>
-        </nav>
-
-        <!-- TAB 1: OVERVIEW -->
-        <div class="tab-pane active" id="pane-overview">
-          <div class="stats-grid">
-            <div class="stat-cell"><span class="stat-label">Real Online Users</span><span class="stat-value highlight" id="realOnline">0</span><span class="stat-sub">Live WebSocket connections</span></div>
-            <div class="stat-cell"><span class="stat-label">Real Active Chats</span><span class="stat-value" id="activeRooms">0</span><span class="stat-sub"><span id="realChatting">0</span> users chatting</span></div>
-            <div class="stat-cell"><span class="stat-label">Open Reports</span><span class="stat-value danger" id="openReportsCount">0</span><span class="stat-sub">Click Reports tab to review</span></div>
-            <div class="stat-cell"><span class="stat-label">Total Visits</span><span class="stat-value highlight" id="totalVisits">0</span><span class="stat-sub">All-time real visitors</span></div>
-            <div class="stat-cell"><span class="stat-label">Today's Visits</span><span class="stat-value" id="todayVisits">0</span><span class="stat-sub">Unique today: <strong id="todayUnique">0</strong></span></div>
-            <div class="stat-cell"><span class="stat-label">Waiting Queue</span><span class="stat-value" id="waitingTotal">0</span><span class="stat-sub">BD: <strong id="waitingBD">0</strong> · Global: <strong id="waitingGlobal">0</strong></span></div>
-            <div class="stat-cell"><span class="stat-label">Active IP Bans</span><span class="stat-value" id="quietZoneActive">0</span><span class="stat-sub">Quiet Zone / banned IPs</span></div>
-            <div class="stat-cell"><span class="stat-label">Public Display</span><span class="stat-value" id="displayedOnline">0</span><span class="stat-sub">Shown to visitors</span></div>
-            <div class="stat-cell"><span class="stat-label">Server Health</span><span class="stat-value" id="memoryMB">0 MB</span><span class="stat-sub">Uptime: <strong id="uptimeText">0s</strong></span></div>
-          </div>
-
-          <div class="panel-section">
-            <h3>Broadcast Announcement to All Online Users</h3>
-            <form id="broadcastForm" class="toolbar" style="margin-bottom:0;">
-              <input type="text" id="broadcastInput" class="search-input" maxlength="280" placeholder="Write a notice (e.g. Please keep chats respectful)..." />
-              <button type="submit" class="btn-sm primary">Send Notice</button>
-            </form>
-            <div id="broadcastStatus" class="stat-sub" style="margin-top:6px;"></div>
-          </div>
-        </div>
-
-        <!-- TAB 2: REPORTED CHATS -->
-        <div class="tab-pane" id="pane-reports">
-          <div class="panel-section">
-            <h3>Reported Chats (Verify &amp; Ban Abusive Users)</h3>
-            <div class="toolbar">
-              <input type="text" id="reportSearch" class="search-input" placeholder="Search by IP, country, reason, or message text..." />
-              <button type="button" id="refreshReportsBtn" class="btn-sm">Refresh</button>
-            </div>
-            <div id="reportsList" class="list-wrap"></div>
-          </div>
-        </div>
-
-        <!-- TAB 3: ACTIVE ROOMS -->
-        <div class="tab-pane" id="pane-rooms">
-          <div class="panel-section">
-            <h3>Live Active Rooms (IP &amp; Country Overview)</h3>
-            <div class="toolbar">
-              <input type="text" id="roomSearch" class="search-input" placeholder="Search by IP, country, or room ID..." />
-              <button type="button" id="refreshRoomsBtn" class="btn-sm">Refresh</button>
-            </div>
-            <div id="roomsList" class="list-wrap"></div>
-          </div>
-        </div>
-
-        <!-- TAB 4: IP BANS -->
-        <div class="tab-pane" id="pane-bans">
-          <div class="panel-section">
-            <h3>Manual IP Ban / Quiet Zone</h3>
-            <form id="banForm" class="toolbar">
-              <input type="text" id="banIpInput" class="search-input" placeholder="Enter IP address (e.g. 103.x.x.x)" required />
-              <select id="banMinutesSelect" class="select-input">
-                <option value="15">15 min</option>
-                <option value="60" selected>1 hour</option>
-                <option value="1440">24 hours</option>
-                <option value="10080">7 days</option>
-                <option value="43200">30 days</option>
-              </select>
-              <button type="submit" class="btn-sm danger">Ban IP</button>
-            </form>
-
-            <h3 style="margin-top:16px;">Currently Banned / Quiet Zone IPs</h3>
-            <div class="toolbar">
-              <input type="text" id="banSearch" class="search-input" placeholder="Search banned IP..." />
-              <button type="button" id="refreshBansBtn" class="btn-sm">Refresh</button>
-            </div>
-            <div id="bansList" class="list-wrap"></div>
-          </div>
-        </div>
-
-        <div class="admin-foot">
-          <span id="lastUpdated">Updating...</span>
-          <a href="/" style="color:var(--heading);text-decoration:none;">← Back to site</a>
-        </div>
-      </div>
     </section>
   </main>
-
   <script>
     (() => {
-      const pinForm = document.getElementById('pinForm');
-      const pinInput = document.getElementById('pinInput');
-      const pinError = document.getElementById('pinError');
-      const dashboardBody = document.getElementById('dashboardBody');
-      const lockBtn = document.getElementById('lockBtn');
-      const reportsBadge = document.getElementById('reportsBadge');
+      const form = document.getElementById('pinForm');
+      const input = document.getElementById('pinInput');
+      const errEl = document.getElementById('pinError');
+      const btn = document.getElementById('unlockBtn');
 
-      let activePin = sessionStorage.getItem('tsweb_admin_pin') || '';
-      let activeTab = 'overview';
-      let pollTimer = null;
-
-      const fmtUp = (s) => s >= 3600 ? `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m` : s >= 60 ? `${Math.floor(s/60)}m ${s%60}s` : `${s}s`;
-      const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-      async function api(url, opts = {}) {
-        const r = await fetch(url, {
-          ...opts,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-pin': activePin || pinInput.value.trim(),
-            ...(opts.headers || {})
-          },
-          cache: 'no-store'
-        });
-        if (r.status === 401 || r.status === 403) { const e = new Error('Invalid PIN'); e.code = 401; throw e; }
-        if (r.status === 429) { const e = new Error('Server rate-limited (429). Retrying...'); e.code = 429; throw e; }
-        if (!r.ok) { const e = new Error(`Error (${r.status})`); e.code = r.status; throw e; }
-        return r.json();
-      }
-
-      function renderStats(d) {
-        document.getElementById('realOnline').textContent = d.realOnline.toLocaleString();
-        document.getElementById('displayedOnline').textContent = d.displayedOnline.toLocaleString();
-        document.getElementById('totalVisits').textContent = (d.totalVisits || 0).toLocaleString();
-        document.getElementById('todayVisits').textContent = (d.todayVisits || 0).toLocaleString();
-        document.getElementById('todayUnique').textContent = (d.todayUnique || 0).toLocaleString();
-        document.getElementById('activeRooms').textContent = d.activeRooms.toLocaleString();
-        document.getElementById('realChatting').textContent = d.realChatting.toLocaleString();
-        document.getElementById('waitingTotal').textContent = d.waitingTotal.toLocaleString();
-        document.getElementById('waitingGlobal').textContent = d.waitingGlobal;
-        document.getElementById('waitingBD').textContent = d.waitingBD;
-        document.getElementById('quietZoneActive').textContent = d.quietZoneActive;
-        document.getElementById('openReportsCount').textContent = d.openReportsCount || 0;
-        document.getElementById('memoryMB').textContent = `${d.memoryMB} MB`;
-        document.getElementById('uptimeText').textContent = fmtUp(d.uptimeSeconds);
-        document.getElementById('lastUpdated').textContent = 'Live · ' + new Date().toLocaleTimeString();
-
-        const openN = d.openReportsCount || 0;
-        reportsBadge.textContent = openN;
-        reportsBadge.classList.toggle('hidden', openN <= 0);
-      }
-
-      async function loadReports() {
-        const q = encodeURIComponent(document.getElementById('reportSearch').value.trim());
-        const data = await api(`/api/admin/reports?q=${q}`);
-        const wrap = document.getElementById('reportsList');
-        if (!data.reports || !data.reports.length) {
-          wrap.innerHTML = '<div class="empty-note">No reported chats yet. When a user clicks Report, the reported chat appears here for review.</div>';
-          return;
-        }
-        wrap.innerHTML = '';
-        data.reports.forEach((rep) => {
-          const card = document.createElement('div');
-          card.className = 'item-card';
-          card.innerHTML = `
-            <div class="item-top">
-              <div>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
-                  <span class="pill ${esc(rep.status)}">${esc(rep.status)}</span>
-                  <span class="pill reason">${esc(rep.reason)}</span>
-                  <span class="stat-sub">${fmtTime(rep.timestamp)}</span>
-                </div>
-                <div class="item-meta">
-                  <span>Reported IP: <strong class="mono">${esc(rep.reportedIp)}</strong> (${esc(rep.reportedCountry)})</span>
-                  <span>Reporter IP: <strong class="mono">${esc(rep.reporterIp)}</strong> (${esc(rep.reporterCountry)})</span>
-                  <span>Messages: <strong>${rep.messages.length}</strong></span>
-                </div>
-              </div>
-              <div class="item-actions">
-                <button type="button" class="btn-sm primary btn-toggle-chat">View Chat (${rep.messages.length})</button>
-                <button type="button" class="btn-sm warn btn-ban-1h">Ban 1h</button>
-                <button type="button" class="btn-sm danger btn-ban-24h">Ban 24h</button>
-                <button type="button" class="btn-sm btn-dismiss">Dismiss</button>
-              </div>
-            </div>
-            <div class="transcript-box hidden"></div>
-          `;
-          const box = card.querySelector('.transcript-box');
-          if (!rep.messages.length) {
-            box.innerHTML = '<div class="empty-note" style="padding:10px;">No messages were sent before this report.</div>';
-          } else {
-            rep.messages.forEach((m) => {
-              const div = document.createElement('div');
-              div.className = `t-msg ${m.role === 'reporter' ? 'reporter' : 'reported'}`;
-              div.innerHTML = `<div class="t-meta">${m.role === 'reporter' ? 'Reporter' : 'Reported User'} · ${fmtTime(m.timestamp)}</div><div>${esc(m.text)}</div>`;
-              box.appendChild(div);
-            });
-          }
-
-          card.querySelector('.btn-toggle-chat').addEventListener('click', () => box.classList.toggle('hidden'));
-          card.querySelector('.btn-ban-1h').addEventListener('click', async () => {
-            await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: rep.reportedIp, minutes: 60 }) });
-            await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
-            loadReports();
-          });
-          card.querySelector('.btn-ban-24h').addEventListener('click', async () => {
-            await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: rep.reportedIp, minutes: 1440 }) });
-            await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
-            loadReports();
-          });
-          card.querySelector('.btn-dismiss').addEventListener('click', async () => {
-            await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'dismissed' }) });
-            loadReports();
-          });
-          wrap.appendChild(card);
-        });
-      }
-
-      async function loadRooms() {
-        const q = encodeURIComponent(document.getElementById('roomSearch').value.trim());
-        const data = await api(`/api/admin/rooms?q=${q}`);
-        const wrap = document.getElementById('roomsList');
-        if (!data.rooms || !data.rooms.length) {
-          wrap.innerHTML = '<div class="empty-note">No active rooms right now.</div>';
-          return;
-        }
-        wrap.innerHTML = '';
-        data.rooms.forEach((rm) => {
-          const card = document.createElement('div');
-          card.className = 'item-card';
-          const u1 = rm.users[0] || { ip: '?', country: 'Global' };
-          const u2 = rm.users[1] || { ip: '?', country: 'Global' };
-          card.innerHTML = `
-            <div class="item-top">
-              <div>
-                <div class="mono" style="font-size:0.8rem;margin-bottom:4px;">${esc(rm.roomId)}</div>
-                <div class="item-meta">
-                  <span>User A: <strong class="mono">${esc(u1.ip)}</strong> (${esc(u1.country)})</span>
-                  <span>User B: <strong class="mono">${esc(u2.ip)}</strong> (${esc(u2.country)})</span>
-                  <span>Duration: <strong>${fmtUp(rm.durationSeconds)}</strong></span>
-                  <span>Msgs: <strong>${rm.msgCount}</strong></span>
-                </div>
-              </div>
-              <div class="item-actions">
-                <button type="button" class="btn-sm danger btn-end-room">Force End</button>
-              </div>
-            </div>
-          `;
-          card.querySelector('.btn-end-room').addEventListener('click', async () => {
-            await api(`/api/admin/rooms/${encodeURIComponent(rm.roomId)}/end`, { method: 'POST' });
-            loadRooms();
-          });
-          wrap.appendChild(card);
-        });
-      }
-
-      async function loadBans() {
-        const q = encodeURIComponent(document.getElementById('banSearch').value.trim());
-        const data = await api(`/api/admin/bans?q=${q}`);
-        const wrap = document.getElementById('bansList');
-        if (!data.bans || !data.bans.length) {
-          wrap.innerHTML = '<div class="empty-note">No active IP bans right now.</div>';
-          return;
-        }
-        wrap.innerHTML = '';
-        data.bans.forEach((b) => {
-          const card = document.createElement('div');
-          card.className = 'item-card';
-          card.innerHTML = `
-            <div class="item-top">
-              <div class="item-meta">
-                <span>IP: <strong class="mono">${esc(b.ip)}</strong></span>
-                <span>Reports: <strong>${b.reports}</strong></span>
-                <span>Remaining: <strong>${fmtUp(b.remainingSeconds)}</strong></span>
-              </div>
-              <div class="item-actions">
-                <button type="button" class="btn-sm primary btn-unban">Unban</button>
-              </div>
-            </div>
-          `;
-          card.querySelector('.btn-unban').addEventListener('click', async () => {
-            await api('/api/admin/unban', { method: 'POST', body: JSON.stringify({ ip: b.ip }) });
-            loadBans();
-          });
-          wrap.appendChild(card);
-        });
-      }
-
-      function refreshActiveTab() {
-        if (document.hidden || !activePin) return;
-        api('/api/admin/stats')
-          .then(renderStats)
-          .catch((err) => {
-            if (err && err.code === 401) lock();
-            else document.getElementById('lastUpdated').textContent = err.message || 'Retrying...';
-          });
-        if (activeTab === 'reports') loadReports().catch(() => {});
-        else if (activeTab === 'rooms') loadRooms().catch(() => {});
-        else if (activeTab === 'bans') loadBans().catch(() => {});
-      }
-
-      function show(pin, data) {
-        activePin = pin;
-        sessionStorage.setItem('tsweb_admin_pin', pin);
-        pinError.textContent = '';
-        pinForm.classList.add('hidden');
-        dashboardBody.classList.remove('hidden');
-        lockBtn.classList.remove('hidden');
-        renderStats(data);
-        clearInterval(pollTimer);
-        pollTimer = setInterval(refreshActiveTab, 10000);
-      }
-
-      function lock() {
-        clearInterval(pollTimer);
-        activePin = '';
-        sessionStorage.removeItem('tsweb_admin_pin');
-        pinInput.value = '';
-        dashboardBody.classList.add('hidden');
-        lockBtn.classList.add('hidden');
-        pinForm.classList.remove('hidden');
-        pinInput.focus();
-      }
-
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          activeTab = btn.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${activeTab}`));
-          if (activeTab === 'reports') loadReports().catch(() => {});
-          else if (activeTab === 'rooms') loadRooms().catch(() => {});
-          else if (activeTab === 'bans') loadBans().catch(() => {});
-        });
-      });
-
-      document.getElementById('refreshReportsBtn').addEventListener('click', () => loadReports().catch(() => {}));
-      document.getElementById('reportSearch').addEventListener('input', () => loadReports().catch(() => {}));
-      document.getElementById('refreshRoomsBtn').addEventListener('click', () => loadRooms().catch(() => {}));
-      document.getElementById('roomSearch').addEventListener('input', () => loadRooms().catch(() => {}));
-      document.getElementById('refreshBansBtn').addEventListener('click', () => loadBans().catch(() => {}));
-      document.getElementById('banSearch').addEventListener('input', () => loadBans().catch(() => {}));
-
-      document.getElementById('banForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const ip = document.getElementById('banIpInput').value.trim();
-        const minutes = Number(document.getElementById('banMinutesSelect').value);
-        if (!ip) return;
-        await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip, minutes }) });
-        document.getElementById('banIpInput').value = '';
-        loadBans();
-      });
-
-      document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const input = document.getElementById('broadcastInput');
-        const msg = input.value.trim();
-        if (!msg) return;
-        const res = await api('/api/admin/broadcast', { method: 'POST', body: JSON.stringify({ message: msg }) });
-        input.value = '';
-        document.getElementById('broadcastStatus').textContent = `Sent to ${res.deliveredTo} online users!`;
-        setTimeout(() => { document.getElementById('broadcastStatus').textContent = ''; }, 4000);
-      });
-
-      pinForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
+      async function tryUnlock(pin) {
+        errEl.textContent = '';
+        btn.disabled = true;
         try {
-          const pin = pinInput.value.trim();
-          activePin = pin;
-          const d = await api('/api/admin/stats');
-          show(pin, d);
-        } catch (err) {
-          activePin = '';
-          pinError.textContent = (err && err.code === 429) ? 'Server rate-limited (429). Please wait and try again.' : 'Incorrect PIN.';
-          pinInput.select();
+          const r = await fetch('/api/admin/panel', {
+            headers: { 'x-admin-pin': pin },
+            cache: 'no-store'
+          });
+          if (r.status === 401 || r.status === 403) {
+            sessionStorage.removeItem('tslive_admin_pin');
+            errEl.textContent = 'Incorrect PIN.';
+            input.select();
+            return;
+          }
+          if (!r.ok) {
+            errEl.textContent = `Server error (${r.status}). Try again.`;
+            return;
+          }
+          const html = await r.text();
+          sessionStorage.setItem('tslive_admin_pin', pin);
+          document.open();
+          document.write(html);
+          document.close();
+        } catch {
+          errEl.textContent = 'Connection error. Try again.';
+        } finally {
+          btn.disabled = false;
         }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pin = input.value.trim();
+        if (pin) tryUnlock(pin);
       });
 
-      lockBtn.addEventListener('click', lock);
-      if (activePin) api('/api/admin/stats').then((d) => show(activePin, d)).catch(lock);
+      const saved = sessionStorage.getItem('tslive_admin_pin') || '';
+      if (saved) tryUnlock(saved);
     })();
   </script>
 </body>

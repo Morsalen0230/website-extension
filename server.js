@@ -17,9 +17,10 @@ const io = new Server(server, {
   pingTimeout: 45000
 });
 
-const LISTEN_TARGET = process.env.SOCKET || process.env.PORT || process.env.SERVER_PORT || 3002;
+const LISTEN_TARGET = process.env.SOCKET || process.env.PORT || process.env.SERVER_PORT || 3001;
 const SITE_URL = (process.env.SITE_URL || 'https://twostrangersbd.website').replace(/\/+$/, '');
-const ADMIN_PIN = (process.env.ADMIN_PIN || '78787878').trim();
+const DEFAULT_ADMIN_PIN = (process.env.ADMIN_PIN || '78787878').trim();
+let currentAdminPin = DEFAULT_ADMIN_PIN;
 
 // Organic public online counter (9,100 to 25,000, moves ±50..500 every 20 seconds)
 const DISPLAY_MIN = 9100;
@@ -95,6 +96,21 @@ function resolveVisitsFile(filename) {
 }
 
 const VISITS_FILE = resolveVisitsFile('website-visits.json');
+const ADMIN_PIN_FILE = resolveVisitsFile('website-admin-pin.json');
+const REPORTS_FILE = resolveVisitsFile('website-reports.json');
+const MAX_MANUAL_REPORTS = 2000;
+const MAX_AUTO_REPORTS = 1000;
+
+try {
+  if (fs.existsSync(ADMIN_PIN_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(ADMIN_PIN_FILE, 'utf8'));
+    if (saved && typeof saved.pin === 'string' && saved.pin.trim().length >= 6) {
+      currentAdminPin = saved.pin.trim();
+    }
+  }
+} catch {
+  // Fallback to default PIN
+}
 
 function getBDDateKey() {
   const bdNow = new Date(Date.now() + 6 * 60 * 60 * 1000);
@@ -208,12 +224,32 @@ app.get('/admin', (_req, res) => {
 function requireAdminPin(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const pin = String(req.headers['x-admin-pin'] || '').trim();
-  if (pin !== ADMIN_PIN) {
+  if (pin !== currentAdminPin) {
     res.status(401).json({ error: 'Invalid PIN' });
     return false;
   }
   return true;
 }
+
+app.get('/api/admin/panel', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  res.sendFile(path.join(__dirname, 'views', 'admin-panel.html'));
+});
+
+app.post('/api/admin/change-pin', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  const newPin = String((req.body && req.body.newPin) || '').trim();
+  if (newPin.length < 6 || newPin.length > 32) {
+    return res.status(400).json({ error: 'PIN must be 6 to 32 characters' });
+  }
+  currentAdminPin = newPin;
+  try {
+    fs.writeFileSync(ADMIN_PIN_FILE, JSON.stringify({ pin: newPin, updatedAt: Date.now() }), 'utf8');
+  } catch {
+    // Ignore disk write failure; still active in memory
+  }
+  return res.json({ ok: true });
+});
 
 app.get('/api/admin/stats', (req, res) => {
   if (!requireAdminPin(req, res)) return;
@@ -234,7 +270,9 @@ app.get('/api/admin/stats', (req, res) => {
     todayUniqueIps.clear();
   }
 
-  const openReportsCount = reportedIncidents.filter((r) => r.status === 'open').length;
+  const openManualReportsCount = reportedIncidents.filter((r) => r.status === 'open' && r.source === 'manual').length;
+  const openAutoFlagsCount = reportedIncidents.filter((r) => r.status === 'open' && r.source !== 'manual').length;
+  const openReportsCount = openManualReportsCount + openAutoFlagsCount;
 
   return res.json({
     realOnline: io.engine.clientsCount,
@@ -249,6 +287,8 @@ app.get('/api/admin/stats', (req, res) => {
     waitingBD,
     quietZoneActive,
     openReportsCount,
+    openManualReportsCount,
+    openAutoFlagsCount,
     uptimeSeconds: Math.floor(process.uptime()),
     memoryMB: Math.round(process.memoryUsage().rss / (1024 * 1024))
   });
@@ -257,25 +297,66 @@ app.get('/api/admin/stats', (req, res) => {
 app.get('/api/admin/reports', (req, res) => {
   if (!requireAdminPin(req, res)) return;
   const q = String(req.query.q || '').trim().toLowerCase();
-  const list = q
-    ? reportedIncidents.filter((r) => {
-        const hay = [
-          r.id,
-          r.roomId,
-          r.reason,
-          r.reportedIp,
-          r.reporterIp,
-          r.reportedCountry,
-          r.reporterCountry,
-          r.status,
-          ...r.messages.map((m) => m.text)
-        ]
-          .join(' ')
-          .toLowerCase();
-        return hay.includes(q);
-      })
-    : reportedIncidents;
-  return res.json({ reports: list });
+  const type = String(req.query.type || 'all').trim().toLowerCase(); // 'manual' | 'auto' | 'all'
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.max(1, Math.min(50, parseInt(req.query.limit, 10) || 20));
+
+  let filtered = reportedIncidents;
+  if (type === 'manual') {
+    filtered = filtered.filter((r) => r.source === 'manual');
+  } else if (type === 'auto') {
+    filtered = filtered.filter((r) => r.source !== 'manual');
+  }
+
+  if (q) {
+    filtered = filtered.filter((r) => {
+      const hay = [
+        r.id,
+        r.roomId,
+        r.reason,
+        r.reportedIp,
+        r.reporterIp,
+        r.reportedCountry,
+        r.reporterCountry,
+        r.status,
+        ...r.messages.map((m) => m.text)
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  const total = filtered.length;
+  const start = (page - 1) * limit;
+  const slice = filtered.slice(start, start + limit).map((r) => ({
+    id: r.id,
+    source: r.source || 'auto',
+    roomId: r.roomId,
+    reason: r.reason,
+    reportedIp: r.reportedIp,
+    reportedCountry: r.reportedCountry,
+    reporterIp: r.reporterIp,
+    reporterCountry: r.reporterCountry,
+    timestamp: r.timestamp,
+    status: r.status,
+    messageCount: r.messages.length
+  }));
+
+  return res.json({
+    reports: slice,
+    total,
+    page,
+    limit,
+    hasMore: start + limit < total
+  });
+});
+
+app.get('/api/admin/reports/:id', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  const item = reportedIncidents.find((r) => r.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Report not found' });
+  return res.json({ report: item });
 });
 
 app.post('/api/admin/reports/:id/resolve', (req, res) => {
@@ -316,7 +397,17 @@ app.get('/api/admin/rooms', (req, res) => {
     }
   }
   rooms.sort((a, b) => b.createdAt - a.createdAt);
-  return res.json({ rooms });
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 25));
+  const total = rooms.length;
+  const start = (page - 1) * limit;
+  return res.json({
+    rooms: rooms.slice(start, start + limit),
+    total,
+    page,
+    limit,
+    hasMore: start + limit < total
+  });
 });
 
 app.post('/api/admin/rooms/:roomId/end', (req, res) => {
@@ -365,7 +456,6 @@ app.post('/api/admin/ban', (req, res) => {
   rec.quietUntil = Date.now() + durationMs;
   rec.reports = Math.max(rec.reports, REPORTS_FOR_QUIET_ZONE);
 
-  // Immediately disconnect active sockets from this IP
   for (const [sid, st] of userState.entries()) {
     if (st.ip === ip) {
       removeFromQueue(sid);
@@ -461,9 +551,35 @@ const waitingQueue = [];
 const activeRooms = new Map();
 const userState = new Map();
 const ipModeration = new Map();
-const reportedIncidents = []; // Only populated when a user explicitly submits a Report (max 60 in memory)
-const MAX_REPORT_HISTORY = 60;
-const MAX_ROOM_BUFFER_MSGS = 25;
+const reportedIncidents = [];
+const MAX_REPORT_HISTORY = 3000;
+const MAX_ROOM_BUFFER_MSGS = 200;
+let reportsDirty = false;
+
+try {
+  if (fs.existsSync(REPORTS_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8'));
+    if (Array.isArray(saved)) {
+      reportedIncidents.push(...saved.slice(0, MAX_REPORT_HISTORY));
+    }
+  }
+} catch {
+  // Start fresh if file unreadable
+}
+
+function flushReportsToDisk() {
+  if (!reportsDirty) return;
+  reportsDirty = false;
+  try {
+    fs.writeFile(REPORTS_FILE, JSON.stringify(reportedIncidents), 'utf8', () => {});
+  } catch {
+    // Ignore disk write error
+  }
+}
+
+setInterval(flushReportsToDisk, 15000);
+process.on('SIGTERM', () => { flushReportsToDisk(); });
+process.on('SIGINT', () => { flushReportsToDisk(); });
 
 const QUIET_ZONE_DURATION_MS = 5 * 60 * 1000;
 const REPORTS_FOR_QUIET_ZONE = 3;
@@ -484,7 +600,6 @@ const AUTO_FLAG_SOCIAL_RE = /\b(whatsapp|whats\s*app|wapp|wp|instagram|insta|ig|
 function createAutoReport(room, senderSocketId, senderState, partnerState, reason) {
   if (!room || !senderState) return;
   const now = Date.now();
-  // Deduplicate same room + reason within 2 minutes, just refresh messages
   const existing = reportedIncidents.find(
     (r) => r.roomId === senderState.roomId && r.reason === reason && now - r.timestamp < 120000
   );
@@ -504,6 +619,7 @@ function createAutoReport(room, senderSocketId, senderState, partnerState, reaso
 
   reportedIncidents.unshift({
     id: `auto_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    source: 'auto',
     roomId: senderState.roomId || '',
     reason,
     reportedIp: senderState.ip || 'unknown',
@@ -514,8 +630,17 @@ function createAutoReport(room, senderSocketId, senderState, partnerState, reaso
     status: 'open',
     messages: snapshotMsgs
   });
-  if (reportedIncidents.length > MAX_REPORT_HISTORY) {
-    reportedIncidents.pop();
+  // Keep up to MAX_AUTO_REPORTS auto-flags separately so they never push out manual reports
+  reportsDirty = true;
+  let autoCount = 0;
+  for (let i = 0; i < reportedIncidents.length; i++) {
+    if (reportedIncidents[i].source !== 'manual') {
+      autoCount++;
+      if (autoCount > MAX_AUTO_REPORTS) {
+        reportedIncidents.splice(i, 1);
+        i--;
+      }
+    }
   }
 }
 
@@ -1024,7 +1149,6 @@ io.on('connection', (socket) => {
         room.recentMessages.shift();
       }
 
-      // Auto-flag phone numbers, links, or social media mentions to Admin Reports queue
       const partnerState = userState.get(state.partnerId);
       if (AUTO_FLAG_LINK_RE.test(text)) {
         createAutoReport(room, socket.id, state, partnerState, 'auto_link');
@@ -1032,12 +1156,50 @@ io.on('connection', (socket) => {
         createAutoReport(room, socket.id, state, partnerState, 'auto_phone');
       } else if (AUTO_FLAG_SOCIAL_RE.test(text)) {
         createAutoReport(room, socket.id, state, partnerState, 'auto_social');
+      } else {
+        // If this room already has an open auto-report, keep its transcript up to date
+        const existingOpen = reportedIncidents.find(
+          (r) => r.roomId === state.roomId && r.status === 'open'
+        );
+        if (existingOpen && existingOpen.messages.length < MAX_ROOM_BUFFER_MSGS) {
+          existingOpen.messages.push({
+            role: state.ip === existingOpen.reportedIp ? 'reported' : 'reporter',
+            text,
+            timestamp: now
+          });
+        }
       }
     }
 
-    const messageData = { text, timestamp: now };
+    let replyTo = null;
+    if (payload.replyTo && typeof payload.replyTo === 'object') {
+      const rText = String(payload.replyTo.text || '').trim().slice(0, 140);
+      if (rText) {
+        replyTo = {
+          id: String(payload.replyTo.id || '').slice(0, 40),
+          sender: payload.replyTo.sender === 'me' ? 'stranger' : 'me',
+          text: rText
+        };
+      }
+    }
+
+    const msgId = clientMsgId || `s_${now}_${Math.random().toString(36).slice(2, 6)}`;
+    const messageData = { id: msgId, text, timestamp: now, replyTo };
     partnerSocket.emit('receive_message', messageData);
-    socket.emit('message_ack', { clientMsgId, timestamp: now });
+    socket.emit('message_ack', { clientMsgId: msgId, timestamp: now });
+  });
+
+  const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '👍', '']);
+  socket.on('react_message', (payload = {}) => {
+    const state = userState.get(socket.id);
+    if (!state || !state.roomId || !state.partnerId) return;
+    const msgId = String(payload.msgId || '').trim().slice(0, 48);
+    const emoji = String(payload.emoji || '').trim();
+    if (!msgId || !ALLOWED_REACTIONS.has(emoji)) return;
+    const partnerSocket = io.sockets.sockets.get(state.partnerId);
+    if (partnerSocket) {
+      partnerSocket.emit('message_reaction', { msgId, emoji });
+    }
   });
 
   socket.on('typing', (isTyping) => {
@@ -1061,7 +1223,6 @@ io.on('connection', (socket) => {
     const reason = String(payload.reason || 'other').slice(0, 40);
     const room = state.roomId ? activeRooms.get(state.roomId) : null;
 
-    // Save a moderation snapshot of the reported chat so admin can verify & take action
     const snapshotMsgs =
       room && Array.isArray(room.recentMessages)
         ? room.recentMessages.map((m) => ({
@@ -1073,6 +1234,7 @@ io.on('connection', (socket) => {
 
     reportedIncidents.unshift({
       id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      source: 'manual',
       roomId: state.roomId || '',
       reason,
       reportedIp: partnerState ? partnerState.ip : 'unknown',
@@ -1083,8 +1245,17 @@ io.on('connection', (socket) => {
       status: 'open',
       messages: snapshotMsgs
     });
-    if (reportedIncidents.length > MAX_REPORT_HISTORY) {
-      reportedIncidents.pop();
+    // Keep up to MAX_MANUAL_REPORTS manual user reports (persisted to disk)
+    reportsDirty = true;
+    let manualCount = 0;
+    for (let i = 0; i < reportedIncidents.length; i++) {
+      if (reportedIncidents[i].source === 'manual') {
+        manualCount++;
+        if (manualCount > MAX_MANUAL_REPORTS) {
+          reportedIncidents.splice(i, 1);
+          i--;
+        }
+      }
     }
 
     if (partnerState) {

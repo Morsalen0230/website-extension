@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <script>if(location.protocol==='http:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){location.replace('https://'+location.host+location.pathname+location.search+location.hash);}</script>
   <title>Two Strangers BD Website: Anonymous Two Strangers Chat Online</title>
   <meta name="description" content="Chat anonymously with random people on Two Strangers BD Website. Meet new strangers in Bangladesh or worldwide—instant text chat, no login, zero history." />
@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
   <link rel="preload" href="/socket.io/socket.io.js" as="script" />
   <!-- ADSENSE_HEAD -->
 </head>
@@ -366,7 +366,7 @@
       <!-- Inline 18+ Confirmation Card (No Popup) -->
       <div class="setup-card age-inline-card">
         <label class="age-check-label">
-          <input type="checkbox" id="ageConfirmCheckbox" />
+          <input type="checkbox" id="ageConfirmCheckbox" checked />
           <span>
             <span data-i18n="ageCheckText">I am <strong>18 or older</strong> and agree to the rules,</span>
             <a href="/terms" target="_blank">Terms</a>
@@ -431,7 +431,7 @@
           </button>
           <div class="friend-tooltip hidden" id="friendTooltip">
             <strong>Friends unlocked</strong>
-            <span>Tap this icon whenever you feel ready. It stays here until the chat ends.</span>
+            <span>Tap to add friend anytime during chat.</span>
           </div>
         </div>
 
@@ -498,6 +498,16 @@
       </div>
     </div>
 
+    <!-- Reply Preview Bar (shown when replying to a message) -->
+    <div id="replyPreviewBar" class="reply-preview-bar hidden">
+      <div class="reply-preview-accent"></div>
+      <div class="reply-preview-body">
+        <div class="reply-preview-who" id="replyPreviewWho">Replying to Stranger</div>
+        <div class="reply-preview-text" id="replyPreviewText"></div>
+      </div>
+      <button type="button" class="reply-preview-close" id="cancelReplyBtn" aria-label="Cancel reply">✕</button>
+    </div>
+
     <!-- Floating Pill Bottom Composer -->
     <form class="chat-bottom-pill" id="chatForm" autocomplete="off">
       <button type="button" class="btn-next-pill" id="nextBtn" title="Next stranger (Esc)">
@@ -526,9 +536,6 @@
       </button>
     </form>
     </div>
-
-    <!-- Subtle Bottom Native Banner Mount (peeks gently below full-height chat) -->
-    <div id="chatNativeAdMount" class="native-ad-mount chat-ad-mount"></div>
   </section>
 
   <!-- Hidden fallback modal container removed; 18+ confirmation is inline on Setup -->
@@ -672,6 +679,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=9"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>

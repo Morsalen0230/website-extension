@@ -24,8 +24,8 @@
       check3: 'Auto-deleted on exit',
       heroFootnote: 'Every chat vanishes as soon as you both leave. Reported sessions may be reviewed for community safety. Ages 18+ only.',
       faqTitle: 'Frequently Asked Questions',
-      faq1Q: 'Is Two Strangers BD Website free with no signup?',
-      faq1A: 'Yes, Two Strangers BD Website is 100% free and requires no account, email, or phone number.',
+      faq1Q: 'Is Two Strangers BD Live free with no signup?',
+      faq1A: 'Yes, Two Strangers BD Live is 100% free and requires no account, email, or phone number.',
       faq2Q: 'Are my chat messages saved anywhere?',
       faq2A: 'No. Conversations are ephemeral and deleted immediately when either user leaves.',
       faq3Q: 'Can I match with Bangladesh or Worldwide users?',
@@ -173,7 +173,7 @@
   let lang = localStorage.getItem('tsbd_lang') || 'en';
   let theme = localStorage.getItem('tsbd_theme') || 'light';
   let soundEnabled = localStorage.getItem('tsbd_sound') !== 'false';
-  let ageVerified = sessionStorage.getItem('tsbd_age_ok') === 'true';
+  let ageVerified = sessionStorage.getItem('tsbd_age_ok') !== 'false';
 
   let selectedRegion = 'global';
   let interests = [];
@@ -258,6 +258,10 @@
     friendInviteToast: document.getElementById('friendInviteToast'),
     friendInviteText: document.getElementById('friendInviteText'),
     declineFriendInviteBtn: document.getElementById('declineFriendInviteBtn'),
+    replyPreviewBar: document.getElementById('replyPreviewBar'),
+    replyPreviewWho: document.getElementById('replyPreviewWho'),
+    replyPreviewText: document.getElementById('replyPreviewText'),
+    cancelReplyBtn: document.getElementById('cancelReplyBtn'),
     acceptFriendInviteBtn: document.getElementById('acceptFriendInviteBtn'),
     livePairTicker: document.getElementById('livePairTicker'),
 
@@ -327,13 +331,13 @@
     el.sunIcon.classList.toggle('hidden', theme === 'light');
     el.moonIcon.classList.toggle('hidden', theme === 'dark');
     localStorage.setItem('tsbd_theme', theme);
-    localStorage.setItem('tsweb_theme_mode', themeMode);
+    localStorage.setItem('tslive_theme_mode', themeMode);
     el.themeSegBtns.forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-theme-choice') === themeMode);
     });
   }
 
-  let themeMode = localStorage.getItem('tsweb_theme_mode') || (theme === 'dark' ? 'dark' : 'light');
+  let themeMode = localStorage.getItem('tslive_theme_mode') || (theme === 'dark' ? 'dark' : 'light');
 
   function applyThemeMode(mode) {
     themeMode = mode;
@@ -386,12 +390,7 @@
     el.chatMenuDropdown.classList.add('hidden');
 
     if (el.sharedNativeAd) {
-      const targetMount =
-        screen === 'chat'
-          ? el.chatNativeAdMount
-          : screen === 'setup'
-            ? el.setupNativeAdMount
-            : el.homeNativeAdMount;
+      const targetMount = screen === 'setup' ? el.setupNativeAdMount : el.homeNativeAdMount;
       if (targetMount && el.sharedNativeAd.parentElement !== targetMount) {
         targetMount.appendChild(el.sharedNativeAd);
       }
@@ -483,22 +482,253 @@
     last.appendChild(seen);
   }
 
+  const BEST_REACTIONS = ['❤️', '😂', '😮', '👍'];
+  let activeReply = null;
+  let openPickerRow = null;
+
+  function closeAllPickers() {
+    if (openPickerRow) {
+      openPickerRow.classList.remove('actions-open');
+      const old = openPickerRow.querySelector('.msg-picker-bar');
+      if (old) old.remove();
+      openPickerRow = null;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (openPickerRow && !openPickerRow.contains(e.target)) {
+      closeAllPickers();
+    }
+  });
+
+  function clearReplyState() {
+    activeReply = null;
+    if (el.replyPreviewBar) el.replyPreviewBar.classList.add('hidden');
+  }
+
+  function startReplyTo(msgId, sender, text) {
+    if (chatState !== 'connected') return;
+    closeAllPickers();
+    activeReply = { id: msgId, sender, text: String(text || '').slice(0, 140) };
+    if (el.replyPreviewWho) {
+      el.replyPreviewWho.textContent =
+        sender === 'me'
+          ? (lang === 'bn' ? 'নিজের মেসেজে রিপ্লাই' : 'Replying to You')
+          : (lang === 'bn' ? 'অপরিচিতের মেসেজে রিপ্লাই' : 'Replying to Stranger');
+    }
+    if (el.replyPreviewText) el.replyPreviewText.textContent = activeReply.text;
+    if (el.replyPreviewBar) el.replyPreviewBar.classList.remove('hidden');
+    el.messageInput.focus();
+  }
+
+  if (el.cancelReplyBtn) {
+    el.cancelReplyBtn.addEventListener('click', clearReplyState);
+  }
+
+  function updateMessageReactionsDOM(row) {
+    if (!row) return;
+    const bubble = row.querySelector('.msg-bubble');
+    if (!bubble) return;
+    const oldBadge = bubble.querySelector('.msg-reaction-badge');
+    if (oldBadge) oldBadge.remove();
+
+    const myReact = row.dataset.myReact || '';
+    const partnerReact = row.dataset.partnerReact || '';
+    const emojis = [myReact, partnerReact].filter(Boolean);
+
+    if (emojis.length === 0) {
+      row.classList.remove('has-reaction');
+      return;
+    }
+
+    row.classList.add('has-reaction');
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.className = 'msg-reaction-badge';
+    badge.textContent = myReact && partnerReact && myReact === partnerReact ? `${myReact} 2` : emojis.join(' ');
+    badge.title = 'Tap to react';
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePickerForRow(row, row.dataset.msgId, row.classList.contains('me') ? 'me' : 'stranger', row.dataset.msgText || '');
+    });
+    bubble.appendChild(badge);
+  }
+
+  function toggleReactionOnRow(row, msgId, emoji) {
+    const current = row.dataset.myReact || '';
+    const next = current === emoji ? '' : emoji;
+    row.dataset.myReact = next;
+    updateMessageReactionsDOM(row);
+    closeAllPickers();
+    if (chatState === 'connected' && msgId) {
+      socket.emit('react_message', { msgId, emoji: next });
+    }
+  }
+
+  function togglePickerForRow(row, msgId, sender, text) {
+    if (chatState !== 'connected') return;
+    if (openPickerRow === row) {
+      closeAllPickers();
+      return;
+    }
+    closeAllPickers();
+    openPickerRow = row;
+    row.classList.add('actions-open');
+
+    const wrap = row.querySelector('.msg-bubble-wrap');
+    if (!wrap) return;
+
+    const bar = document.createElement('div');
+    bar.className = 'msg-picker-bar';
+    const currentMyReact = row.dataset.myReact || '';
+
+    BEST_REACTIONS.forEach((emo) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `react-emoji-btn${currentMyReact === emo ? ' active' : ''}`;
+      b.textContent = emo;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleReactionOnRow(row, msgId, emo);
+      });
+      bar.appendChild(b);
+    });
+
+    const div = document.createElement('span');
+    div.className = 'picker-divider';
+    bar.appendChild(div);
+
+    const repBtn = document.createElement('button');
+    repBtn.type = 'button';
+    repBtn.className = 'picker-reply-btn';
+    repBtn.textContent = lang === 'bn' ? '↩ রিপ্লাই' : '↩ Reply';
+    repBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startReplyTo(msgId, sender, text);
+    });
+    bar.appendChild(repBtn);
+
+    wrap.appendChild(bar);
+  }
+
   let seenTimer = null;
-  function appendMessage(sender, text, timestamp, msgId = null) {
+  function appendMessage(sender, text, timestamp, msgId = null, replyTo = null) {
+    const finalId = msgId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     sessionLog.push(`[${formatTime(timestamp)}] ${sender === 'me' ? 'You' : 'Stranger'}: ${text}`);
     const row = document.createElement('div');
     row.className = `msg-row ${sender}`;
-    if (msgId) row.dataset.msgId = msgId;
+    row.dataset.msgId = finalId;
+    row.dataset.msgText = text;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-bubble-wrap';
 
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
-    bubble.textContent = text;
+
+    if (replyTo && replyTo.text) {
+      const q = document.createElement('div');
+      q.className = 'msg-quote';
+      const qWho = document.createElement('div');
+      qWho.className = 'msg-quote-who';
+      qWho.textContent =
+        replyTo.sender === 'me'
+          ? (lang === 'bn' ? 'আপনি' : 'You')
+          : (lang === 'bn' ? 'অপরিচিত' : 'Stranger');
+      const qTxt = document.createElement('div');
+      qTxt.className = 'msg-quote-text';
+      qTxt.textContent = replyTo.text;
+      q.appendChild(qWho);
+      q.appendChild(qTxt);
+      q.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!replyTo.id) return;
+        const target = el.messagesList.querySelector(`[data-msg-id="${CSS.escape(replyTo.id)}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('flash-highlight');
+          setTimeout(() => target.classList.remove('flash-highlight'), 1100);
+        }
+      });
+      bubble.appendChild(q);
+    }
+
+    const txtNode = document.createElement('div');
+    txtNode.textContent = text;
+    bubble.appendChild(txtNode);
+
+    // Desktop hover buttons (React + Reply)
+    const hoverActions = document.createElement('div');
+    hoverActions.className = 'msg-hover-actions';
+
+    const reactTrigger = document.createElement('button');
+    reactTrigger.type = 'button';
+    reactTrigger.className = 'msg-mini-btn';
+    reactTrigger.title = 'React';
+    reactTrigger.textContent = '☺';
+    reactTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePickerForRow(row, finalId, sender, text);
+    });
+
+    const replyTrigger = document.createElement('button');
+    replyTrigger.type = 'button';
+    replyTrigger.className = 'msg-mini-btn';
+    replyTrigger.title = 'Reply';
+    replyTrigger.textContent = '↩';
+    replyTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startReplyTo(finalId, sender, text);
+    });
+
+    hoverActions.appendChild(reactTrigger);
+    hoverActions.appendChild(replyTrigger);
+
+    // Mobile long-press (320ms) + swipe-right-to-reply + double-click to reply
+    let pressTimer = null;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let swiped = false;
+
+    bubble.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      swiped = false;
+      pressTimer = setTimeout(() => {
+        togglePickerForRow(row, finalId, sender, text);
+      }, 320);
+    }, { passive: true });
+
+    bubble.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = Math.abs(e.touches[0].clientY - touchStartY);
+      if (Math.abs(dx) > 10 || dy > 10) {
+        clearTimeout(pressTimer);
+      }
+      if (dx > 48 && dy < 30 && !swiped) {
+        swiped = true;
+        startReplyTo(finalId, sender, text);
+      }
+    }, { passive: true });
+
+    bubble.addEventListener('touchend', () => clearTimeout(pressTimer), { passive: true });
+    bubble.addEventListener('touchcancel', () => clearTimeout(pressTimer), { passive: true });
+
+    bubble.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      startReplyTo(finalId, sender, text);
+    });
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(hoverActions);
 
     const time = document.createElement('div');
     time.className = 'msg-time';
     time.textContent = formatTime(timestamp);
 
-    row.appendChild(bubble);
+    row.appendChild(wrap);
     row.appendChild(time);
     el.messagesList.appendChild(row);
     pruneOldMessages();
@@ -741,8 +971,17 @@
   socket.on('receive_message', (data) => {
     if (chatState !== 'connected') return;
     el.typingIndicator.classList.add('hidden');
-    appendMessage('stranger', data.text, data.timestamp);
+    appendMessage('stranger', data.text, data.timestamp, data.id || null, data.replyTo || null);
     playTone(520, 0.08);
+  });
+
+  socket.on('message_reaction', (data = {}) => {
+    if (chatState !== 'connected' || !data.msgId) return;
+    const row = el.messagesList.querySelector(`[data-msg-id="${CSS.escape(data.msgId)}"]`);
+    if (!row) return;
+    row.dataset.partnerReact = data.emoji || '';
+    updateMessageReactionsDOM(row);
+    if (data.emoji) playTone(680, 0.06);
   });
 
   socket.on('partner_typing', (isTyping) => {
@@ -754,6 +993,8 @@
   socket.on('partner_disconnected', () => {
     if (chatState !== 'connected') return;
     chatState = 'disconnected';
+    clearReplyState();
+    closeAllPickers();
     resetSkipConfirm();
     el.typingIndicator.classList.add('hidden');
     el.statusDot.className = 'status-mini-dot disconnected';
@@ -980,15 +1221,15 @@
     return `${part()}-${part()}-${part()}-${part()}`;
   }
 
-  let myClientKey = localStorage.getItem('tsweb_backup_code');
+  let myClientKey = localStorage.getItem('tslive_backup_code');
   if (!myClientKey) {
     myClientKey = genBackupCode();
-    localStorage.setItem('tsweb_backup_code', myClientKey);
+    localStorage.setItem('tslive_backup_code', myClientKey);
   }
 
   let friendsList = [];
   try {
-    friendsList = JSON.parse(localStorage.getItem('tsweb_friends') || '[]');
+    friendsList = JSON.parse(localStorage.getItem('tslive_friends') || '[]');
     if (!Array.isArray(friendsList)) friendsList = [];
   } catch {
     friendsList = [];
@@ -1002,7 +1243,7 @@
   let pendingDirectInviteFrom = null;
 
   function saveFriends() {
-    localStorage.setItem('tsweb_friends', JSON.stringify(friendsList));
+    localStorage.setItem('tslive_friends', JSON.stringify(friendsList));
   }
 
   function resetFriendStateForChat(isFriendChat = false) {
@@ -1017,13 +1258,13 @@
 
   function maybeUnlockFriends() {
     if (chatState !== 'connected' || isAlreadyFriendChat || friendUnlockedThisChat) return;
-    if (sessionLog.length >= 1) {
+    if (sessionLog.length >= 3) {
       friendUnlockedThisChat = true;
       if (el.addFriendWrap) el.addFriendWrap.classList.remove('hidden');
       if (el.friendTooltip) {
         el.friendTooltip.classList.remove('hidden');
         clearTimeout(tooltipHideTimer);
-        tooltipHideTimer = setTimeout(() => el.friendTooltip.classList.add('hidden'), 4800);
+        tooltipHideTimer = setTimeout(() => el.friendTooltip.classList.add('hidden'), 3600);
       }
     }
   }
@@ -1117,7 +1358,7 @@
       const code = (el.restoreCodeInput.value || '').trim().toUpperCase();
       if (code.length < 8) return;
       myClientKey = code;
-      localStorage.setItem('tsweb_backup_code', myClientKey);
+      localStorage.setItem('tslive_backup_code', myClientKey);
       el.restoreCodeInput.value = '';
       socket.emit('register_client', { clientKey: myClientKey });
       renderFriendsModal();
@@ -1258,8 +1499,10 @@
     if (!text) return;
 
     const clientMsgId = `m_${Date.now()}_${++msgSeq}`;
-    appendMessage('me', text, Date.now(), clientMsgId);
-    socket.emit('send_message', { text, clientMsgId });
+    const replyPayload = activeReply ? { ...activeReply } : null;
+    appendMessage('me', text, Date.now(), clientMsgId, replyPayload);
+    socket.emit('send_message', { text, clientMsgId, replyTo: replyPayload });
+    clearReplyState();
     el.messageInput.value = '';
     resizeComposer();
 
@@ -1299,6 +1542,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (activeReply) return clearReplyState();
       if (!el.agePopupModal.classList.contains('hidden')) return closeAgePopup();
       if (!el.reportModal.classList.contains('hidden')) return el.reportModal.classList.add('hidden');
       if (chatState === 'connected' || chatState === 'disconnected') handleNextClick();
@@ -1313,6 +1557,24 @@
     socket.emit('report_stranger', { reason: selected ? selected.value : 'other' });
     closeReport();
   });
+
+  // Keep chat room pinned to exact visible viewport on mobile (keyboard open/close + old Android fallback)
+  function syncChatViewport() {
+    const vv = window.visualViewport;
+    const h = vv ? Math.round(vv.height) : window.innerHeight;
+    const top = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty('--chat-vh', h + 'px');
+    document.documentElement.style.setProperty('--chat-top', top + 'px');
+    if (el.chatBody && !el.chatView.classList.contains('hidden')) {
+      el.chatBody.scrollTop = el.chatBody.scrollHeight;
+    }
+  }
+  syncChatViewport();
+  window.addEventListener('resize', syncChatViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncChatViewport);
+    window.visualViewport.addEventListener('scroll', syncChatViewport);
+  }
 
   applyTheme();
   applyLanguage();
