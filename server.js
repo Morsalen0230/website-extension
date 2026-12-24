@@ -184,7 +184,7 @@ function recordSocketVisit(clientIp) {
 
   visitStats.totalVisits += 1;
   visitStats.todayVisits += 1;
-  if (clientIp && todayUniqueIps.size < 50000) {
+  if (clientIp && todayUniqueIps.size < 500000) {
     todayUniqueIps.add(clientIp);
   }
   visitsDirty = true;

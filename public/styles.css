@@ -443,6 +443,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .friend-btn-anchor { position: relative; }
@@ -1197,9 +1198,12 @@ body {
   z-index: 25;
 }
 
-.chat-peer-info { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.chat-title-row { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 0.94rem; color: var(--heading); }
-.status-mini-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.chat-peer-info { display: flex; align-items: center; gap: 11px; flex: 1 1 0%; min-width: 0; overflow: hidden; }
+.chat-peer-info > svg { flex-shrink: 0; }
+.chat-peer-info > div { flex: 1 1 0%; min-width: 0; overflow: hidden; }
+.chat-title-row { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 0.94rem; color: var(--heading); min-width: 0; white-space: nowrap; }
+#chatStatusTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status-mini-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
 .status-mini-dot.connected { background: var(--signal); }
 .status-mini-dot.disconnected { background: var(--danger); }
 
@@ -1443,6 +1447,7 @@ body {
   gap: 8px;
   padding: 7px 8px;
   border-radius: 28px;
+  max-width: 100%;
   background: var(--card-bg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-pill);
@@ -1467,6 +1472,7 @@ body {
 
 .composer-input-wrap {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: flex-end;
   gap: 4px;
@@ -1478,6 +1484,8 @@ body {
 
 #messageInput {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   resize: none;
   overflow-y: hidden;
   max-height: 110px;
@@ -1514,15 +1522,28 @@ body {
 .btn-send-circle {
   width: 40px;
   height: 40px;
+  padding: 0;
+  flex: 0 0 40px;
   flex-shrink: 0;
   border-radius: 50%;
   border: none;
+  appearance: none;
+  -webkit-appearance: none;
   background: var(--emerald);
   color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.btn-send-circle svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: #ffffff;
 }
 
 .btn-send-circle:hover:not(:disabled) { background: var(--emerald-hover); }
@@ -2067,5 +2088,114 @@ body {
 
   #setupNativeAdMount {
     margin-top: 44px !important;
+  }
+}
+
+/* Real mobile screens (320px - 640px): unbreakable 1-line header & always-visible Send arrow (zero iOS auto-zoom) */
+@media (max-width: 640px) {
+  .chat-stage {
+    width: 100%;
+    padding: 10px 10px 18px;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .chat-main-viewport {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .chat-top-pill {
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .chat-peer-info {
+    gap: 7px;
+  }
+
+  .chat-peer-info > svg {
+    width: 28px;
+    height: 19px;
+  }
+
+  .chat-title-row {
+    font-size: clamp(0.76rem, 3.5vw, 0.88rem);
+    gap: 5px;
+  }
+
+  .status-mini-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .chat-online-sub {
+    font-size: 0.7rem;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-header-actions {
+    gap: 4px;
+  }
+
+  .add-friend-btn,
+  .dots-btn {
+    width: 33px;
+    height: 33px;
+    flex: 0 0 33px;
+  }
+
+  .chat-bottom-pill {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .btn-next-pill {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 0.81rem;
+    flex: 0 0 auto;
+  }
+
+  .composer-input-wrap {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 2px 4px 2px 10px;
+    overflow: hidden;
+  }
+
+  #messageInput {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: 0;
+    font-size: 16px; /* Prevents iOS/mobile auto-zoom that pushes Send button off-screen */
+    min-height: 32px;
+    padding: 6px 2px;
+  }
+
+  .dice-btn {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+
+  .btn-send-circle {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+
+  .btn-send-circle svg {
+    width: 17px;
+    height: 17px;
   }
 }
