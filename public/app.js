@@ -70,6 +70,7 @@
       submitReport: 'Report & leave',
       statusSearching: 'Looking for a stranger...',
       statusConnected: 'Chatting with a stranger',
+      statusReconnecting: 'Reconnecting...',
       statusDisconnected: 'Stranger disconnected',
       matchedNotice: 'Connected with a random stranger. Say hi!',
       matchedShared: 'Shared interests:',
@@ -140,6 +141,7 @@
       submitReport: 'রিপোর্ট ও বিদায়',
       statusSearching: 'অপরিচিত কাউকে খোঁজা হচ্ছে...',
       statusConnected: 'অপরিচিত ব্যক্তির সাথে চ্যাট চলছে',
+      statusReconnecting: 'রিকানেক্ট হচ্ছে...',
       statusDisconnected: 'সংযোগ বিচ্ছিন্ন হয়েছে',
       matchedNotice: 'একজন অপরিচিত ব্যক্তির সাথে সংযোগ হয়েছে। হ্যালো বলুন!',
       matchedShared: 'কমন টপিক:',
@@ -184,6 +186,7 @@
   let typingTimeout = null;
   let isCurrentlyTyping = false;
   let quietCountdownInterval = null;
+  let reconnectSafetyTimer = null;
 
   const el = {
     topFloating: document.getElementById('topFloating'),
@@ -375,6 +378,8 @@
     else if (chatState === 'connected') {
       el.chatStatusTitle.textContent = t('statusConnected');
       el.messageInput.placeholder = t('inputPlaceholder');
+    } else if (chatState === 'reconnecting') {
+      el.chatStatusTitle.textContent = t('statusReconnecting');
     } else if (chatState === 'disconnected') {
       el.chatStatusTitle.textContent = t('statusDisconnected');
       el.messageInput.placeholder = t('inputPlaceholderOff');
@@ -609,6 +614,22 @@
     bar.appendChild(repBtn);
 
     wrap.appendChild(bar);
+
+    // Prevent picker from clipping off the top or sides of the chat scroll container on mobile
+    if (el.chatBody) {
+      const bodyRect = el.chatBody.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      if (barRect.top < bodyRect.top + 6) {
+        bar.classList.add('picker-below');
+      }
+      if (barRect.left < bodyRect.left + 4) {
+        bar.style.left = '0px';
+        bar.style.right = 'auto';
+      } else if (barRect.right > bodyRect.right - 4) {
+        bar.style.right = '0px';
+        bar.style.left = 'auto';
+      }
+    }
   }
 
   let seenTimer = null;
@@ -796,6 +817,7 @@
       el.interestInput.value = '';
     }
     resetSkipConfirm();
+    clearReconnectSafetyTimer();
     currentRoomId = null;
     partnerCountry = '';
     sessionLog = [];
@@ -827,6 +849,7 @@
 
   function returnToLanding() {
     resetSkipConfirm();
+    clearReconnectSafetyTimer();
     currentRoomId = null;
     socket.emit('leave_chat');
     chatState = 'lobby';
@@ -905,12 +928,46 @@
   }
 
   // Socket events
+  function clearReconnectSafetyTimer() {
+    if (reconnectSafetyTimer) {
+      clearTimeout(reconnectSafetyTimer);
+      reconnectSafetyTimer = null;
+    }
+  }
+
+  function finishAsPartnerDisconnected() {
+    clearReconnectSafetyTimer();
+    chatState = 'disconnected';
+    currentRoomId = null;
+    clearReplyState();
+    closeAllPickers();
+    resetSkipConfirm();
+    el.typingIndicator.classList.add('hidden');
+    el.statusDot.className = 'status-mini-dot disconnected';
+    setChatInputEnabled(false);
+    updateDynamicStatusText();
+    appendSystemMessage(t('strangerLeft'), 'warn');
+    appendDisconnectedCTA();
+    playTone(320, 0.12);
+  }
+
+  function enterReconnectingState() {
+    chatState = 'reconnecting';
+    setChatInputEnabled(false);
+    el.typingIndicator.classList.add('hidden');
+    el.statusDot.className = 'status-mini-dot';
+    el.chatStatusTitle.textContent = t('statusReconnecting');
+    clearReconnectSafetyTimer();
+    reconnectSafetyTimer = setTimeout(() => {
+      if (chatState === 'reconnecting') {
+        finishAsPartnerDisconnected();
+      }
+    }, 13000);
+  }
+
   socket.on('disconnect', () => {
     if (chatState === 'connected' || chatState === 'reconnecting') {
-      chatState = 'reconnecting';
-      setChatInputEnabled(false);
-      el.statusDot.className = 'status-mini-dot';
-      el.chatStatusTitle.textContent = lang === 'bn' ? 'রানেক্ট হচ্ছে...' : 'Reconnecting...';
+      enterReconnectingState();
     }
   });
 
@@ -925,14 +982,11 @@
 
   socket.on('partner_reconnecting', () => {
     if (chatState !== 'connected') return;
-    chatState = 'reconnecting';
-    setChatInputEnabled(false);
-    el.typingIndicator.classList.add('hidden');
-    el.statusDot.className = 'status-mini-dot';
-    el.chatStatusTitle.textContent = lang === 'bn' ? 'রানেক্ট হচ্ছে...' : 'Reconnecting...';
+    enterReconnectingState();
   });
 
   socket.on('room_resumed', (data = {}) => {
+    clearReconnectSafetyTimer();
     chatState = 'connected';
     if (data.roomId) currentRoomId = data.roomId;
     if (data.partnerCountry) partnerCountry = data.partnerCountry;
@@ -947,6 +1001,7 @@
   });
 
   socket.on('matched', (data) => {
+    clearReconnectSafetyTimer();
     chatState = 'connected';
     currentRoomId = (data && data.roomId) ? data.roomId : null;
     partnerCountry = (data && data.partnerCountry) ? data.partnerCountry : '';
@@ -991,18 +1046,8 @@
   });
 
   socket.on('partner_disconnected', () => {
-    if (chatState !== 'connected') return;
-    chatState = 'disconnected';
-    clearReplyState();
-    closeAllPickers();
-    resetSkipConfirm();
-    el.typingIndicator.classList.add('hidden');
-    el.statusDot.className = 'status-mini-dot disconnected';
-    setChatInputEnabled(false);
-    updateDynamicStatusText();
-    appendSystemMessage(t('strangerLeft'), 'warn');
-    appendDisconnectedCTA();
-    playTone(320, 0.12);
+    if (chatState !== 'connected' && chatState !== 'reconnecting') return;
+    finishAsPartnerDisconnected();
   });
 
   socket.on('system_warning', (data = {}) => {
@@ -1122,7 +1167,9 @@
   if (el.menuBackHome) el.menuBackHome.addEventListener('click', returnToLanding);
   el.menuEndChat.addEventListener('click', () => {
     el.chatMenuDropdown.classList.add('hidden');
-    if (chatState === 'connected') {
+    if (chatState === 'connected' || chatState === 'reconnecting') {
+      clearReconnectSafetyTimer();
+      currentRoomId = null;
       socket.emit('leave_chat');
       chatState = 'disconnected';
       el.typingIndicator.classList.add('hidden');
@@ -1575,6 +1622,23 @@
     window.visualViewport.addEventListener('resize', syncChatViewport);
     window.visualViewport.addEventListener('scroll', syncChatViewport);
   }
+
+  // Immediately notify partner when tab is actually closed/reloaded (does NOT fire on mobile minimize/Recent apps)
+  window.addEventListener('beforeunload', () => {
+    if (
+      (chatState === 'connected' || chatState === 'reconnecting' || chatState === 'searching') &&
+      socket.connected
+    ) {
+      socket.emit('leave_chat');
+    }
+  });
+
+  // Instant socket wake-up when returning from mobile Recent apps
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !socket.connected) {
+      socket.connect();
+    }
+  });
 
   applyTheme();
   applyLanguage();
