@@ -101,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
   <link rel="preload" href="/socket.io/socket.io.js" as="script" />
   <!-- ADSENSE_HEAD -->
 </head>
@@ -679,7 +679,34 @@
     </div>
   </div>
 
+  <!-- LIVE ADMIN POLL CARD -->
+  <div id="livePollCard" class="live-poll-card hidden" role="dialog" aria-label="Quick Poll">
+    <div class="live-poll-head">
+      <span class="live-poll-badge">📊 Quick Poll</span>
+      <button type="button" class="live-poll-close" id="closePollCardBtn" aria-label="Close poll">✕</button>
+    </div>
+    <div class="live-poll-q" id="livePollQuestion"></div>
+    <div class="live-poll-options" id="livePollOptions"></div>
+    <div class="live-poll-foot hidden" id="livePollFoot"></div>
+  </div>
+
+  <!-- ADMIN WARNING MODAL (Non-blocking notice, no ban) -->
+  <div id="adminWarningModal" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="adminWarnTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="adminWarnTitle">⚠️ Community Warning</h2>
+        <button type="button" class="modal-close-btn" id="closeAdminWarnBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="adminWarnMessage" class="modal-sub" style="color:var(--heading);font-weight:600;margin-bottom:0;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-emerald-pill" id="ackAdminWarnBtn" style="padding:9px 22px;font-size:0.86rem;">OK, I understand</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=14"></script>
 </body>
 </html>

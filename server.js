@@ -98,8 +98,77 @@ function resolveVisitsFile(filename) {
 const VISITS_FILE = resolveVisitsFile('website-visits.json');
 const ADMIN_PIN_FILE = resolveVisitsFile('website-admin-pin.json');
 const REPORTS_FILE = resolveVisitsFile('website-reports.json');
+const POLL_FILE = resolveVisitsFile('website-poll.json');
 const MAX_MANUAL_REPORTS = 2000;
 const MAX_AUTO_REPORTS = 1000;
+
+let activePoll = null;
+const pollVoters = new Set();
+let pollDirty = false;
+
+function loadPollFromDisk() {
+  try {
+    if (!fs.existsSync(POLL_FILE)) return;
+    const saved = JSON.parse(fs.readFileSync(POLL_FILE, 'utf8'));
+    if (saved && saved.poll && typeof saved.poll.question === 'string' && Array.isArray(saved.poll.options)) {
+      activePoll = saved.poll;
+      if (Array.isArray(saved.votedKeys)) {
+        for (const k of saved.votedKeys) {
+          if (typeof k === 'string' && pollVoters.size < 100000) pollVoters.add(k);
+        }
+      }
+    }
+  } catch {
+    // ignore corrupted poll file
+  }
+}
+loadPollFromDisk();
+
+function buildPollDiskPayload() {
+  return JSON.stringify({
+    poll: activePoll,
+    votedKeys: Array.from(pollVoters)
+  });
+}
+
+function savePollToDisk(sync = false) {
+  pollDirty = false;
+  try {
+    if (sync) {
+      fs.writeFileSync(POLL_FILE, buildPollDiskPayload(), 'utf8');
+    } else {
+      fs.writeFile(POLL_FILE, buildPollDiskPayload(), 'utf8', () => {});
+    }
+  } catch {
+    // ignore write errors
+  }
+}
+
+function flushPollToDisk(sync = false) {
+  if (!pollDirty && !sync) return;
+  savePollToDisk(sync);
+}
+
+function getPublicPollPayload() {
+  if (!activePoll) return null;
+  const totalVotes = activePoll.options.reduce((sum, o) => sum + (Number(o.votes) || 0), 0);
+  return {
+    id: activePoll.id,
+    question: activePoll.question,
+    active: Boolean(activePoll.active),
+    createdAt: activePoll.createdAt,
+    totalVotes,
+    options: activePoll.options.map((o) => {
+      const votes = Number(o.votes) || 0;
+      return {
+        id: o.id,
+        label: o.label,
+        votes,
+        percent: totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0
+      };
+    })
+  };
+}
 
 try {
   if (fs.existsSync(ADMIN_PIN_FILE)) {
@@ -170,9 +239,9 @@ function flushVisitsToDisk(sync = false) {
     // ignore write errors
   }
 }
-setInterval(() => flushVisitsToDisk(false), 10000).unref();
-process.on('SIGTERM', () => { flushVisitsToDisk(true); process.exit(0); });
-process.on('SIGINT', () => { flushVisitsToDisk(true); process.exit(0); });
+setInterval(() => { flushVisitsToDisk(false); flushPollToDisk(false); }, 10000).unref();
+process.on('SIGTERM', () => { flushVisitsToDisk(true); flushPollToDisk(true); process.exit(0); });
+process.on('SIGINT', () => { flushVisitsToDisk(true); flushPollToDisk(true); process.exit(0); });
 
 function recordSocketVisit(clientIp) {
   const todayKey = getBDDateKey();
@@ -290,7 +359,8 @@ app.get('/api/admin/stats', (req, res) => {
     openManualReportsCount,
     openAutoFlagsCount,
     uptimeSeconds: Math.floor(process.uptime()),
-    memoryMB: Math.round(process.memoryUsage().rss / (1024 * 1024))
+    memoryMB: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+    poll: getPublicPollPayload()
   });
 });
 
@@ -479,12 +549,96 @@ app.post('/api/admin/unban', (req, res) => {
   return res.json({ ok: true, ip });
 });
 
+const pendingWarnings = new Map(); // ip -> { message, ts }
+const PENDING_WARNING_TTL_MS = 30 * 60 * 1000;
+
+app.post('/api/admin/warn', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  const ip = String((req.body && req.body.ip) || '').trim();
+  if (!ip) return res.status(400).json({ error: 'IP required' });
+  const rawMsg = String((req.body && req.body.message) || '').trim().slice(0, 280);
+  const message =
+    rawMsg ||
+    'Admin Warning: Your recent chat was reported. Please follow community guidelines or your IP may be temporarily banned.';
+  const reportId = String((req.body && req.body.reportId) || '').trim();
+
+  const now = Date.now();
+  let deliveredTo = 0;
+  for (const [sid, st] of userState.entries()) {
+    if (st.ip === ip) {
+      const s = io.sockets.sockets.get(sid);
+      if (s) {
+        s.emit('admin_warning', { message, timestamp: now });
+        deliveredTo += 1;
+      }
+    }
+  }
+
+  if (deliveredTo === 0) {
+    if (pendingWarnings.size >= 2000) {
+      for (const [k, v] of pendingWarnings.entries()) {
+        if (now - v.ts > PENDING_WARNING_TTL_MS) pendingWarnings.delete(k);
+      }
+      if (pendingWarnings.size >= 2000) {
+        const oldestKey = pendingWarnings.keys().next().value;
+        if (oldestKey) pendingWarnings.delete(oldestKey);
+      }
+    }
+    pendingWarnings.set(ip, { message, ts: now });
+  }
+
+  if (reportId) {
+    const rep = reportedIncidents.find((r) => r.id === reportId);
+    if (rep) {
+      rep.status = 'warned';
+      reportsDirty = true;
+    }
+  }
+
+  return res.json({ ok: true, ip, deliveredTo, queued: deliveredTo === 0 });
+});
+
 app.post('/api/admin/broadcast', (req, res) => {
   if (!requireAdminPin(req, res)) return;
   const message = String((req.body && req.body.message) || '').trim().slice(0, 280);
   if (!message) return res.status(400).json({ error: 'Message required' });
   io.emit('admin_announcement', { message, timestamp: Date.now() });
   return res.json({ ok: true, deliveredTo: io.engine.clientsCount });
+});
+
+app.post('/api/admin/poll', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  const question = String((req.body && req.body.question) || '').trim().slice(0, 200);
+  const rawOptions = Array.isArray(req.body && req.body.options) ? req.body.options : [];
+  const cleanOpts = rawOptions
+    .map((o) => String(o || '').trim().slice(0, 80))
+    .filter((o) => o.length > 0)
+    .slice(0, 4);
+  if (!question) return res.status(400).json({ error: 'Question required' });
+  if (cleanOpts.length < 2) return res.status(400).json({ error: 'At least 2 options required' });
+
+  activePoll = {
+    id: `poll_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    question,
+    options: cleanOpts.map((label, idx) => ({ id: `opt_${idx}`, label, votes: 0 })),
+    active: true,
+    createdAt: Date.now()
+  };
+  pollVoters.clear();
+  savePollToDisk(false);
+  const payload = getPublicPollPayload();
+  io.emit('poll_update', payload);
+  return res.json({ ok: true, poll: payload, deliveredTo: io.engine.clientsCount });
+});
+
+app.post('/api/admin/poll/close', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  if (activePoll) {
+    activePoll.active = false;
+    savePollToDisk(false);
+    io.emit('poll_closed', { id: activePoll.id });
+  }
+  return res.json({ ok: true, poll: getPublicPollPayload() });
 });
 
 app.get('/ads.txt', (_req, res) => {
@@ -938,6 +1092,36 @@ io.on('connection', (socket) => {
   if (!clientCountry) {
     hydrateCountryByIp(clientIp, socket.id);
   }
+
+  if (activePoll && activePoll.active) {
+    socket.emit('poll_update', getPublicPollPayload());
+  }
+
+  const pendingWarn = pendingWarnings.get(clientIp);
+  if (pendingWarn) {
+    pendingWarnings.delete(clientIp);
+    if (Date.now() - pendingWarn.ts < PENDING_WARNING_TTL_MS) {
+      socket.emit('admin_warning', { message: pendingWarn.message, timestamp: Date.now() });
+    }
+  }
+
+  socket.on('vote_poll', (payload = {}) => {
+    if (!activePoll || !activePoll.active) return;
+    const pollId = String(payload.pollId || '').trim();
+    const optionId = String(payload.optionId || '').trim();
+    if (pollId !== activePoll.id) return;
+    const option = activePoll.options.find((o) => o.id === optionId);
+    if (!option) return;
+
+    const state = userState.get(socket.id);
+    const voterKey = (state && state.clientKey) || clientIp || socket.id;
+    if (!pollVoters.has(voterKey)) {
+      if (pollVoters.size < 100000) pollVoters.add(voterKey);
+      option.votes = (Number(option.votes) || 0) + 1;
+      pollDirty = true;
+    }
+    socket.emit('poll_voted', { poll: getPublicPollPayload(), chosenOptionId: option.id });
+  });
 
   socket.on('register_client', (payload = {}) => {
     const key = String(payload.clientKey || '').trim().slice(0, 40);

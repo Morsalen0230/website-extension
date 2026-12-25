@@ -705,8 +705,7 @@
     hoverActions.appendChild(reactTrigger);
     hoverActions.appendChild(replyTrigger);
 
-    // Mobile long-press (320ms) + swipe-right-to-reply + double-click to reply
-    let pressTimer = null;
+    // Single-click/tap to open emoji & reply picker + swipe-right-to-reply + double-click to reply
     let touchStartX = 0;
     let touchStartY = 0;
     let swiped = false;
@@ -716,26 +715,28 @@
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
       swiped = false;
-      pressTimer = setTimeout(() => {
-        togglePickerForRow(row, finalId, sender, text);
-      }, 320);
     }, { passive: true });
 
     bubble.addEventListener('touchmove', (e) => {
       if (e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - touchStartX;
       const dy = Math.abs(e.touches[0].clientY - touchStartY);
-      if (Math.abs(dx) > 10 || dy > 10) {
-        clearTimeout(pressTimer);
-      }
       if (dx > 48 && dy < 30 && !swiped) {
         swiped = true;
         startReplyTo(finalId, sender, text);
       }
     }, { passive: true });
 
-    bubble.addEventListener('touchend', () => clearTimeout(pressTimer), { passive: true });
-    bubble.addEventListener('touchcancel', () => clearTimeout(pressTimer), { passive: true });
+    bubble.addEventListener('click', (e) => {
+      if (swiped) {
+        swiped = false;
+        return;
+      }
+      const sel = window.getSelection ? window.getSelection().toString() : '';
+      if (sel && sel.trim().length > 0) return;
+      e.stopPropagation();
+      togglePickerForRow(row, finalId, sender, text);
+    });
 
     bubble.addEventListener('dblclick', (e) => {
       e.stopPropagation();
@@ -1081,6 +1082,155 @@
     if (!data || !data.message) return;
     if (chatState === 'connected' || chatState === 'disconnected') {
       appendSystemMessage(`📢 Notice: ${data.message}`, 'accent');
+    }
+  });
+
+  // Admin Warning Modal (Non-blocking warning without banning)
+  const adminWarningModal = document.getElementById('adminWarningModal');
+  const adminWarnMessage = document.getElementById('adminWarnMessage');
+  const closeAdminWarnBtn = document.getElementById('closeAdminWarnBtn');
+  const ackAdminWarnBtn = document.getElementById('ackAdminWarnBtn');
+
+  function hideAdminWarning() {
+    if (adminWarningModal) adminWarningModal.classList.add('hidden');
+  }
+  if (closeAdminWarnBtn) closeAdminWarnBtn.addEventListener('click', hideAdminWarning);
+  if (ackAdminWarnBtn) ackAdminWarnBtn.addEventListener('click', hideAdminWarning);
+  if (adminWarningModal) {
+    adminWarningModal.addEventListener('click', (e) => {
+      if (e.target === adminWarningModal) hideAdminWarning();
+    });
+  }
+
+  socket.on('admin_warning', (data = {}) => {
+    const msg = String((data && data.message) || '').trim();
+    if (!msg) return;
+    if (adminWarnMessage && adminWarningModal) {
+      adminWarnMessage.textContent = msg;
+      adminWarningModal.classList.remove('hidden');
+    }
+    if (chatState === 'connected' || chatState === 'disconnected') {
+      appendSystemMessage(`⚠️ Admin Warning: ${msg}`, 'warn');
+    }
+    playTone(360, 0.14);
+  });
+
+  // Live Admin Poll
+  const livePollCard = document.getElementById('livePollCard');
+  const livePollQuestion = document.getElementById('livePollQuestion');
+  const livePollOptions = document.getElementById('livePollOptions');
+  const livePollFoot = document.getElementById('livePollFoot');
+  const closePollCardBtn = document.getElementById('closePollCardBtn');
+  let currentPoll = null;
+  let pollAutoHideTimer = null;
+
+  function hideLivePollCard() {
+    if (pollAutoHideTimer) {
+      clearTimeout(pollAutoHideTimer);
+      pollAutoHideTimer = null;
+    }
+    if (livePollCard) livePollCard.classList.add('hidden');
+  }
+
+  function renderLivePoll(poll, chosenOptionId = null) {
+    if (!livePollCard || !livePollQuestion || !livePollOptions || !livePollFoot) return;
+    if (!poll || !poll.active || !Array.isArray(poll.options) || poll.options.length < 2) {
+      currentPoll = null;
+      hideLivePollCard();
+      return;
+    }
+    const dismissedId = localStorage.getItem('tsbd_dismissed_poll_id');
+    const votedId = localStorage.getItem('tsbd_voted_poll_id');
+    if (dismissedId === poll.id && !chosenOptionId) {
+      hideLivePollCard();
+      return;
+    }
+    if (votedId === poll.id && !chosenOptionId) {
+      hideLivePollCard();
+      return;
+    }
+
+    currentPoll = poll;
+    livePollQuestion.textContent = poll.question;
+    livePollOptions.innerHTML = '';
+
+    const showResults = Boolean(chosenOptionId);
+    poll.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'live-poll-opt-btn' + (showResults && opt.id === chosenOptionId ? ' voted' : '');
+      btn.disabled = showResults;
+
+      if (showResults) {
+        const bar = document.createElement('span');
+        bar.className = 'live-poll-bar';
+        bar.style.width = `${opt.percent || 0}%`;
+        btn.appendChild(bar);
+      }
+
+      const content = document.createElement('span');
+      content.className = 'live-poll-opt-content';
+      const lbl = document.createElement('span');
+      lbl.textContent = opt.label;
+      content.appendChild(lbl);
+
+      if (showResults) {
+        const pct = document.createElement('span');
+        pct.textContent = `${opt.percent || 0}%`;
+        content.appendChild(pct);
+      }
+      btn.appendChild(content);
+
+      if (!showResults) {
+        btn.addEventListener('click', () => {
+          localStorage.setItem('tsbd_voted_poll_id', poll.id);
+          localStorage.setItem('tsbd_voted_opt_id', opt.id);
+          socket.emit('vote_poll', { pollId: poll.id, optionId: opt.id });
+          currentPoll = null;
+          hideLivePollCard();
+        });
+      }
+      livePollOptions.appendChild(btn);
+    });
+
+    if (showResults) {
+      const total = Number(poll.totalVotes) || 0;
+      livePollFoot.textContent =
+        lang === 'bn'
+          ? `✓ ভোট দেওয়ার জন্য ধন্যবাদ! (${total} ভোট)`
+          : `✓ Thanks for voting! (${total} votes)`;
+      livePollFoot.classList.remove('hidden');
+      if (pollAutoHideTimer) clearTimeout(pollAutoHideTimer);
+      pollAutoHideTimer = setTimeout(hideLivePollCard, 4500);
+    } else {
+      livePollFoot.classList.add('hidden');
+    }
+
+    livePollCard.classList.remove('hidden');
+  }
+
+  if (closePollCardBtn) {
+    closePollCardBtn.addEventListener('click', () => {
+      if (currentPoll && currentPoll.id) {
+        localStorage.setItem('tsbd_dismissed_poll_id', currentPoll.id);
+      }
+      hideLivePollCard();
+    });
+  }
+
+  socket.on('poll_update', (poll) => {
+    renderLivePoll(poll, null);
+  });
+
+  socket.on('poll_voted', () => {
+    currentPoll = null;
+    hideLivePollCard();
+  });
+
+  socket.on('poll_closed', (data = {}) => {
+    if (currentPoll && (!data.id || currentPoll.id === data.id)) {
+      currentPoll = null;
+      hideLivePollCard();
     }
   });
 
@@ -1590,7 +1740,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (activeReply) return clearReplyState();
-      if (!el.agePopupModal.classList.contains('hidden')) return closeAgePopup();
+      if (el.agePopupModal && !el.agePopupModal.classList.contains('hidden')) return closeAgePopup();
       if (!el.reportModal.classList.contains('hidden')) return el.reportModal.classList.add('hidden');
       if (chatState === 'connected' || chatState === 'disconnected') handleNextClick();
     }

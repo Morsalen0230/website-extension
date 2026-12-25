@@ -44,6 +44,7 @@
     .btn-sm.primary { background: var(--emerald); border-color: var(--emerald); color: #fff; }
     .btn-sm.danger { background: #e03e52; border-color: #e03e52; color: #fff; }
     .btn-sm.warn { background: #d97706; border-color: #d97706; color: #fff; }
+    .btn-sm.info { background: #2563eb; border-color: #2563eb; color: #fff; }
 
     .list-wrap { display: flex; flex-direction: column; gap: 10px; }
     .item-card { border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
@@ -54,6 +55,7 @@
     .pill.open { background: rgba(224,62,82,0.16); color: #ff6b7d; }
     .pill.banned { background: rgba(224,62,82,0.28); color: #ff8a98; }
     .pill.dismissed { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+    .pill.warned { background: rgba(37,99,235,0.22); color: #60a5fa; }
     .pill.reason { background: rgba(217,119,6,0.2); color: #fbbf24; }
     .item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -72,6 +74,15 @@
     .t-msg.reporter { align-self: flex-end; background: rgba(0,107,79,0.22); border: 1px solid rgba(0,107,79,0.45); color: var(--heading); }
     .t-meta { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 2px; font-weight: 700; }
     .chat-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface-soft); }
+
+    .poll-res-box { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
+    .poll-res-box.hidden { display: none; }
+    .poll-res-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .poll-res-q { font-size: 0.88rem; font-weight: 700; color: var(--heading); }
+    .poll-res-row { display: flex; flex-direction: column; gap: 4px; }
+    .poll-res-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--heading); font-weight: 600; }
+    .poll-res-bar { width: 100%; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .poll-res-fill { height: 100%; border-radius: 999px; background: var(--emerald); transition: width 0.25s ease; }
 
     @media (max-width: 680px) {
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
@@ -121,6 +132,24 @@
             <button type="submit" class="btn-sm primary">Send Notice</button>
           </form>
           <div id="broadcastStatus" class="stat-sub" style="margin-top:6px;"></div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Live Poll (Ask Online Users)</h3>
+          <form id="pollForm" style="display:flex;flex-direction:column;gap:8px;" autocomplete="off">
+            <input type="text" id="pollQuestionInput" class="search-input" maxlength="200" placeholder="Poll question (e.g. Do you want a Login feature?)..." required />
+            <div class="toolbar" style="margin-bottom:0;">
+              <input type="text" id="pollOpt1" class="search-input" style="min-width:120px;" maxlength="80" value="Yes" placeholder="Option 1" required />
+              <input type="text" id="pollOpt2" class="search-input" style="min-width:120px;" maxlength="80" value="No" placeholder="Option 2" required />
+              <input type="text" id="pollOpt3" class="search-input" style="min-width:120px;" maxlength="80" placeholder="Option 3 (optional)" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="submit" class="btn-sm primary">Launch Poll</button>
+              <button type="button" id="closePollBtn" class="btn-sm danger hidden">Close Poll</button>
+              <span id="pollStatus" class="stat-sub"></span>
+            </div>
+          </form>
+          <div id="adminPollResults" class="poll-res-box hidden"></div>
         </div>
 
         <div class="panel-section">
@@ -222,6 +251,7 @@
       <div class="chat-modal-msgs" id="cmMsgs"></div>
       <div class="chat-modal-foot">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="cmWarn" class="btn-sm info">⚠ Warn</button>
           <button type="button" id="cmBan1h" class="btn-sm warn">Ban 1h</button>
           <button type="button" id="cmBan24h" class="btn-sm danger">Ban 24h</button>
           <button type="button" id="cmDismiss" class="btn-sm">Dismiss</button>
@@ -300,6 +330,41 @@
         const aN = d.openAutoFlagsCount || 0;
         autoBadge.textContent = aN;
         autoBadge.classList.toggle('hidden', aN <= 0);
+
+        renderAdminPoll(d.poll || null);
+      }
+
+      function renderAdminPoll(poll) {
+        const resBox = document.getElementById('adminPollResults');
+        const closeBtn = document.getElementById('closePollBtn');
+        if (!resBox || !closeBtn) return;
+        if (!poll) {
+          resBox.classList.add('hidden');
+          closeBtn.classList.add('hidden');
+          resBox.innerHTML = '';
+          return;
+        }
+        resBox.classList.remove('hidden');
+        closeBtn.classList.toggle('hidden', !poll.active);
+        const statusPill = poll.active
+          ? '<span class="pill" style="background:rgba(16,185,129,0.2);color:#34d399;">Active</span>'
+          : '<span class="pill dismissed">Closed</span>';
+        const rowsHtml = (poll.options || []).map((o) => `
+          <div class="poll-res-row">
+            <div class="poll-res-meta"><span>${esc(o.label)}</span><span>${o.votes.toLocaleString()} (${o.percent}%)</span></div>
+            <div class="poll-res-bar"><div class="poll-res-fill" style="width:${o.percent}%;"></div></div>
+          </div>
+        `).join('');
+        resBox.innerHTML = `
+          <div class="poll-res-head">
+            <span class="poll-res-q">${esc(poll.question)}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${statusPill}
+              <span class="stat-sub"><strong>${(poll.totalVotes || 0).toLocaleString()}</strong> votes</span>
+            </div>
+          </div>
+          ${rowsHtml}
+        `;
       }
 
       async function openReportModal(reportId) {
@@ -353,6 +418,7 @@
             </div>
             <div class="item-actions">
               <button type="button" class="btn-sm primary btn-view">View Chat (${rep.messageCount})</button>
+              <button type="button" class="btn-sm info btn-warn">⚠ Warn</button>
               <button type="button" class="btn-sm warn btn-ban-1h">Ban 1h</button>
               <button type="button" class="btn-sm danger btn-ban-24h">Ban 24h</button>
               <button type="button" class="btn-sm btn-dismiss">Dismiss</button>
@@ -360,6 +426,22 @@
           </div>
         `;
         card.querySelector('.btn-view').addEventListener('click', () => openReportModal(rep.id));
+        const warnBtn = card.querySelector('.btn-warn');
+        warnBtn.addEventListener('click', async () => {
+          const msg = prompt(
+            'Send warning message (without banning):',
+            'Please follow community rules. Further reports will result in a ban.'
+          );
+          if (msg === null) return;
+          const res = await api('/api/admin/warn', {
+            method: 'POST',
+            body: JSON.stringify({ ip: rep.reportedIp, message: msg.trim(), reportId: rep.id })
+          });
+          card.querySelector('.pill').className = 'pill warned';
+          card.querySelector('.pill').textContent = 'warned';
+          warnBtn.textContent = res.queued ? 'Queued ✓' : 'Warned ✓';
+          setTimeout(() => { warnBtn.textContent = '⚠ Warn'; }, 3000);
+        });
         card.querySelector('.btn-ban-1h').addEventListener('click', async () => {
           await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: rep.reportedIp, minutes: 60 }) });
           await api(`/api/admin/reports/${rep.id}/resolve`, { method: 'POST', body: JSON.stringify({ status: 'banned' }) });
@@ -523,6 +605,21 @@
       document.getElementById('cmRefreshBtn').addEventListener('click', () => {
         if (currentModalReport) openReportModal(currentModalReport.id);
       });
+      document.getElementById('cmWarn').addEventListener('click', async () => {
+        if (!currentModalReport) return;
+        const msg = prompt(
+          'Send warning message (without banning):',
+          'Please follow community rules. Further reports will result in a ban.'
+        );
+        if (msg === null) return;
+        const res = await api('/api/admin/warn', {
+          method: 'POST',
+          body: JSON.stringify({ ip: currentModalReport.reportedIp, message: msg.trim(), reportId: currentModalReport.id })
+        });
+        cmStatusNote.textContent = res.queued
+          ? 'Warning queued for next visit!'
+          : `Warning sent to ${res.deliveredTo} online tab(s)!`;
+      });
       document.getElementById('cmBan1h').addEventListener('click', async () => {
         if (!currentModalReport) return;
         await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip: currentModalReport.reportedIp, minutes: 60 }) });
@@ -560,6 +657,32 @@
         input.value = '';
         document.getElementById('broadcastStatus').textContent = `Sent to ${res.deliveredTo} online users!`;
         setTimeout(() => { document.getElementById('broadcastStatus').textContent = ''; }, 4000);
+      });
+
+      document.getElementById('pollForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = document.getElementById('pollQuestionInput').value.trim();
+        const opts = [
+          document.getElementById('pollOpt1').value.trim(),
+          document.getElementById('pollOpt2').value.trim(),
+          document.getElementById('pollOpt3').value.trim()
+        ].filter(Boolean);
+        const statusEl = document.getElementById('pollStatus');
+        if (!q || opts.length < 2) { statusEl.textContent = 'Enter a question and at least 2 options.'; return; }
+        const res = await api('/api/admin/poll', { method: 'POST', body: JSON.stringify({ question: q, options: opts }) });
+        renderAdminPoll(res.poll);
+        document.getElementById('pollQuestionInput').value = '';
+        document.getElementById('pollOpt3').value = '';
+        statusEl.textContent = `Poll launched to ${res.deliveredTo} online users!`;
+        setTimeout(() => { statusEl.textContent = ''; }, 4500);
+      });
+
+      document.getElementById('closePollBtn').addEventListener('click', async () => {
+        const res = await api('/api/admin/poll/close', { method: 'POST' });
+        renderAdminPoll(res.poll);
+        const statusEl = document.getElementById('pollStatus');
+        statusEl.textContent = 'Poll closed.';
+        setTimeout(() => { statusEl.textContent = ''; }, 3500);
       });
 
       document.getElementById('changePinForm').addEventListener('submit', async (e) => {
