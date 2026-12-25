@@ -2121,28 +2121,90 @@ body {
 @media (max-width: 640px) {
   .top-floating {
     position: absolute;
-    top: 10px;
+    top: 8px;
     right: 12px;
   }
 
   .landing-stage {
-    padding-top: 62px;
+    padding: 46px 12px 24px;
+  }
+
+  .hero-center {
+    padding: 4px 0 10px;
+    gap: 10px;
+  }
+
+  .hero-card,
+  .hero-card.hero-split {
+    padding: 16px 18px 14px;
+    border-radius: 20px;
+  }
+
+  .hero-title {
+    font-size: 1.52rem;
+    margin-bottom: 4px;
+  }
+
+  .hero-sub {
+    margin-bottom: 8px;
+  }
+
+  .online-status {
+    margin-bottom: 10px;
+  }
+
+  .cta-split {
+    margin-bottom: 10px;
+  }
+
+  .pill-badge-row {
+    margin-bottom: 8px;
+  }
+
+  .trust-checks {
+    margin-bottom: 8px;
   }
 
   .setup-stage {
-    padding-top: 56px;
+    padding: 46px 12px 16px;
+  }
+
+  .setup-wrap {
+    gap: 6px;
+  }
+
+  .setup-card {
+    padding: 10px 13px;
+    border-radius: 16px;
+  }
+
+  .rule-row {
+    padding: 2px 0;
+    font-size: 0.75rem;
+    line-height: 1.22;
+    gap: 7px;
+  }
+
+  .rule-tag {
+    font-size: 0.62rem;
+    padding: 1.5px 6px;
   }
 
   .hero-split-grid {
-    margin-top: 46px;
+    margin-top: 16px;
   }
 
   #homeNativeAdMount {
-    margin-top: 155px !important;
+    margin-top: 2px !important;
   }
 
   #setupNativeAdMount {
-    margin-top: 44px !important;
+    margin-top: 6px !important;
+  }
+
+  .native-ad-card {
+    padding: 6px 8px 8px;
+    border-radius: 16px;
   }
 }
 
