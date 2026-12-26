@@ -201,13 +201,6 @@
     landingView: document.getElementById('landingView'),
     setupView: document.getElementById('setupView'),
     chatView: document.getElementById('chatView'),
-    sharedNativeAd: document.getElementById('sharedNativeAd'),
-    homeNativeAdMount: document.getElementById('homeNativeAdMount'),
-    setupNativeAdMount: document.getElementById('setupNativeAdMount'),
-    chatNativeAdMount: document.getElementById('chatNativeAdMount'),
-    sharedSlimBanner: document.getElementById('sharedSlimBanner'),
-    homeSlimBannerMount: document.getElementById('homeSlimBannerMount'),
-    chatSlimBannerMount: document.getElementById('chatSlimBannerMount'),
 
     onlineCount: document.getElementById('onlineCount'),
     chatOnlineCount: document.getElementById('chatOnlineCount'),
@@ -393,20 +386,6 @@
     el.chatView.classList.toggle('hidden', screen !== 'chat');
     el.topFloating.classList.toggle('hidden', screen === 'chat');
     el.chatMenuDropdown.classList.add('hidden');
-
-    if (el.sharedNativeAd) {
-      const targetMount = screen === 'setup' ? el.setupNativeAdMount : el.homeNativeAdMount;
-      if (targetMount && el.sharedNativeAd.parentElement !== targetMount) {
-        targetMount.appendChild(el.sharedNativeAd);
-      }
-    }
-
-    if (el.sharedSlimBanner) {
-      const slimTarget = screen === 'chat' ? el.chatSlimBannerMount : el.homeSlimBannerMount;
-      if (slimTarget && el.sharedSlimBanner.parentElement !== slimTarget) {
-        slimTarget.appendChild(el.sharedSlimBanner);
-      }
-    }
   }
 
   function renderTags() {
