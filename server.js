@@ -99,8 +99,39 @@ const VISITS_FILE = resolveVisitsFile('website-visits.json');
 const ADMIN_PIN_FILE = resolveVisitsFile('website-admin-pin.json');
 const REPORTS_FILE = resolveVisitsFile('website-reports.json');
 const POLL_FILE = resolveVisitsFile('website-poll.json');
+const ADS_CONFIG_FILE = resolveVisitsFile('website-ads.json');
+const SOCIAL_BAR_SCRIPT_SRC = 'https://bicea.org/14/a2dcd68cbe71202ebee1b5db5f095b8d';
+const NATIVE_BANNER_KEY = 'b9587d0cf1309ecf82d4c12061aa63c5';
+const NATIVE_BANNER_SRC = `https://bicea.org/21/${NATIVE_BANNER_KEY}`;
 const MAX_MANUAL_REPORTS = 2000;
 const MAX_AUTO_REPORTS = 1000;
+
+let adConfig = { socialBarEnabled: true, nativeBannerEnabled: false };
+try {
+  if (fs.existsSync(ADS_CONFIG_FILE)) {
+    const savedAds = JSON.parse(fs.readFileSync(ADS_CONFIG_FILE, 'utf8'));
+    if (savedAds && typeof savedAds.socialBarEnabled === 'boolean') {
+      adConfig.socialBarEnabled = savedAds.socialBarEnabled;
+    }
+    if (savedAds && typeof savedAds.nativeBannerEnabled === 'boolean') {
+      adConfig.nativeBannerEnabled = savedAds.nativeBannerEnabled;
+    }
+  }
+} catch {}
+
+function saveAdConfigToDisk() {
+  try {
+    fs.writeFileSync(
+      ADS_CONFIG_FILE,
+      JSON.stringify({
+        socialBarEnabled: adConfig.socialBarEnabled,
+        nativeBannerEnabled: adConfig.nativeBannerEnabled,
+        updatedAt: Date.now()
+      }),
+      'utf8'
+    );
+  } catch {}
+}
 
 let activePoll = null;
 const pollVoters = new Set();
@@ -360,7 +391,9 @@ app.get('/api/admin/stats', (req, res) => {
     openAutoFlagsCount,
     uptimeSeconds: Math.floor(process.uptime()),
     memoryMB: Math.round(process.memoryUsage().rss / (1024 * 1024)),
-    poll: getPublicPollPayload()
+    poll: getPublicPollPayload(),
+    socialBarEnabled: adConfig.socialBarEnabled,
+    nativeBannerEnabled: adConfig.nativeBannerEnabled
   });
 });
 
@@ -639,6 +672,31 @@ app.post('/api/admin/poll/close', (req, res) => {
     io.emit('poll_closed', { id: activePoll.id });
   }
   return res.json({ ok: true, poll: getPublicPollPayload() });
+});
+
+app.get('/api/ads-config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    socialBarEnabled: Boolean(adConfig.socialBarEnabled),
+    socialBarSrc: adConfig.socialBarEnabled ? SOCIAL_BAR_SCRIPT_SRC : '',
+    nativeBannerEnabled: Boolean(adConfig.nativeBannerEnabled),
+    nativeBannerKey: adConfig.nativeBannerEnabled ? NATIVE_BANNER_KEY : '',
+    nativeBannerSrc: adConfig.nativeBannerEnabled ? NATIVE_BANNER_SRC : ''
+  });
+});
+
+app.post('/api/admin/ads/social-bar', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  adConfig.socialBarEnabled = Boolean(req.body && req.body.enabled);
+  saveAdConfigToDisk();
+  return res.json({ ok: true, socialBarEnabled: adConfig.socialBarEnabled });
+});
+
+app.post('/api/admin/ads/native-banner', (req, res) => {
+  if (!requireAdminPin(req, res)) return;
+  adConfig.nativeBannerEnabled = Boolean(req.body && req.body.enabled);
+  saveAdConfigToDisk();
+  return res.json({ ok: true, nativeBannerEnabled: adConfig.nativeBannerEnabled });
 });
 
 app.get('/ads.txt', (_req, res) => {

@@ -201,6 +201,8 @@
     landingView: document.getElementById('landingView'),
     setupView: document.getElementById('setupView'),
     chatView: document.getElementById('chatView'),
+    homeNativeAdMount: document.getElementById('homeNativeAdMount'),
+    setupNativeAdMount: document.getElementById('setupNativeAdMount'),
 
     onlineCount: document.getElementById('onlineCount'),
     chatOnlineCount: document.getElementById('chatOnlineCount'),
@@ -380,12 +382,21 @@
     if (!skipConfirmPending) el.nextBtnText.textContent = t('next');
   }
 
+  let currentScreen = 'landing';
+  let dynamicNativeAdCard = null;
   function showScreen(screen) {
+    currentScreen = screen;
     el.landingView.classList.toggle('hidden', screen !== 'landing');
     el.setupView.classList.toggle('hidden', screen !== 'setup');
     el.chatView.classList.toggle('hidden', screen !== 'chat');
     el.topFloating.classList.toggle('hidden', screen === 'chat');
     el.chatMenuDropdown.classList.add('hidden');
+    if (dynamicNativeAdCard) {
+      const targetMount = screen === 'setup' ? el.setupNativeAdMount : el.homeNativeAdMount;
+      if (targetMount && dynamicNativeAdCard.parentElement !== targetMount) {
+        targetMount.appendChild(dynamicNativeAdCard);
+      }
+    }
   }
 
   function renderTags() {
@@ -1768,6 +1779,37 @@
       socket.connect();
     }
   });
+
+  // Dynamic Admin-controlled Social Bar & Native Banner loader (instant ON/OFF without Cloudflare purge)
+  (async function loadAdminControlledAds() {
+    try {
+      const res = await fetch('/api/ads-config', { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.socialBarEnabled && data.socialBarSrc) {
+        const s = document.createElement('script');
+        s.setAttribute('data-cfasync', 'false');
+        s.src = data.socialBarSrc;
+        document.body.appendChild(s);
+      }
+      if (data && data.nativeBannerEnabled && data.nativeBannerSrc && data.nativeBannerKey) {
+        if (el.homeNativeAdMount) el.homeNativeAdMount.classList.remove('hidden');
+        if (el.setupNativeAdMount) el.setupNativeAdMount.classList.remove('hidden');
+        const card = document.createElement('div');
+        card.id = 'sharedNativeAd';
+        card.className = 'native-ad-card';
+        card.setAttribute('aria-label', 'Sponsored');
+        card.innerHTML = `<span class="ad-label">Sponsored</span><div id="container-${data.nativeBannerKey}"></div>`;
+        const ns = document.createElement('script');
+        ns.async = true;
+        ns.setAttribute('data-cfasync', 'false');
+        ns.src = data.nativeBannerSrc;
+        card.appendChild(ns);
+        dynamicNativeAdCard = card;
+        const mount = currentScreen === 'setup' ? el.setupNativeAdMount : el.homeNativeAdMount;
+        if (mount) mount.appendChild(card);
+      }
+    } catch {}
+  })();
 
   applyTheme();
   applyLanguage();

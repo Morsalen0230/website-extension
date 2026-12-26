@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin Control — Two Strangers BD Live</title>
+  <title>Admin Control — Two Strangers BD Website</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css?v=11" />
   <style>
@@ -99,7 +99,7 @@
   <main class="admin-wrap">
     <section class="admin-card">
       <div class="admin-head">
-        <div class="admin-title"><span class="live-dot"></span><span>Two Strangers BD Live · Admin Control</span></div>
+        <div class="admin-title"><span class="live-dot"></span><span>Two Strangers BD Website · Admin Control</span></div>
         <button type="button" id="lockBtn" class="btn-admin-lock">Lock</button>
       </div>
 
@@ -123,6 +123,27 @@
           <div class="stat-cell"><span class="stat-label">Active IP Bans</span><span class="stat-value" id="quietZoneActive">0</span><span class="stat-sub">Quiet Zone / banned IPs</span></div>
           <div class="stat-cell"><span class="stat-label">Public Display</span><span class="stat-value" id="displayedOnline">0</span><span class="stat-sub">Shown to visitors</span></div>
           <div class="stat-cell"><span class="stat-label">Server Health</span><span class="stat-value" id="memoryMB">0 MB</span><span class="stat-sub">Uptime: <strong id="uptimeText">0s</strong></span></div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Ads Control (Instant ON / OFF)</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:0.86rem;font-weight:700;color:var(--heading);">Adsterra Social Bar</span>
+                <span id="socialBarBadge" class="pill" style="background:rgba(16,185,129,0.2);color:#34d399;">ON · Active</span>
+              </div>
+              <button type="button" id="toggleSocialBarBtn" class="btn-sm danger">Turn OFF Social Bar</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:0.86rem;font-weight:700;color:var(--heading);">Adsterra Native Banner (Home &amp; Setup)</span>
+                <span id="nativeBannerBadge" class="pill" style="background:rgba(224,62,82,0.18);color:#ff6b7d;">OFF · Paused</span>
+              </div>
+              <button type="button" id="toggleNativeBannerBtn" class="btn-sm primary">Turn ON Native Banner</button>
+            </div>
+          </div>
+          <div id="socialBarStatus" class="stat-sub" style="margin-top:6px;">Changes take effect immediately on reload — no Cloudflare purge needed.</div>
         </div>
 
         <div class="panel-section">
@@ -332,6 +353,50 @@
         autoBadge.classList.toggle('hidden', aN <= 0);
 
         renderAdminPoll(d.poll || null);
+        renderSocialBarControl(d.socialBarEnabled !== false);
+        renderNativeBannerControl(Boolean(d.nativeBannerEnabled));
+      }
+
+      let currentSocialBarEnabled = true;
+      let currentNativeBannerEnabled = false;
+      function renderSocialBarControl(enabled) {
+        currentSocialBarEnabled = Boolean(enabled);
+        const badge = document.getElementById('socialBarBadge');
+        const btn = document.getElementById('toggleSocialBarBtn');
+        if (!badge || !btn) return;
+        if (currentSocialBarEnabled) {
+          badge.textContent = 'ON · Active';
+          badge.style.background = 'rgba(16,185,129,0.2)';
+          badge.style.color = '#34d399';
+          btn.textContent = 'Turn OFF Social Bar';
+          btn.className = 'btn-sm danger';
+        } else {
+          badge.textContent = 'OFF · Paused';
+          badge.style.background = 'rgba(224,62,82,0.18)';
+          badge.style.color = '#ff6b7d';
+          btn.textContent = 'Turn ON Social Bar';
+          btn.className = 'btn-sm primary';
+        }
+      }
+
+      function renderNativeBannerControl(enabled) {
+        currentNativeBannerEnabled = Boolean(enabled);
+        const badge = document.getElementById('nativeBannerBadge');
+        const btn = document.getElementById('toggleNativeBannerBtn');
+        if (!badge || !btn) return;
+        if (currentNativeBannerEnabled) {
+          badge.textContent = 'ON · Active';
+          badge.style.background = 'rgba(16,185,129,0.2)';
+          badge.style.color = '#34d399';
+          btn.textContent = 'Turn OFF Native Banner';
+          btn.className = 'btn-sm danger';
+        } else {
+          badge.textContent = 'OFF · Paused';
+          badge.style.background = 'rgba(224,62,82,0.18)';
+          badge.style.color = '#ff6b7d';
+          btn.textContent = 'Turn ON Native Banner';
+          btn.className = 'btn-sm primary';
+        }
       }
 
       function renderAdminPoll(poll) {
@@ -646,6 +711,48 @@
         await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ ip, minutes }) });
         document.getElementById('banIpInput').value = '';
         loadBans();
+      });
+
+      document.getElementById('toggleSocialBarBtn').addEventListener('click', async () => {
+        const nextState = !currentSocialBarEnabled;
+        const btn = document.getElementById('toggleSocialBarBtn');
+        const note = document.getElementById('socialBarStatus');
+        btn.disabled = true;
+        try {
+          const res = await api('/api/admin/ads/social-bar', {
+            method: 'POST',
+            body: JSON.stringify({ enabled: nextState })
+          });
+          renderSocialBarControl(res.socialBarEnabled);
+          note.textContent = res.socialBarEnabled
+            ? 'Social Bar turned ON! Active immediately for all visitors.'
+            : 'Social Bar turned OFF! Hidden immediately for all visitors.';
+        } catch (err) {
+          note.textContent = err.message || 'Failed to update Social Bar.';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('toggleNativeBannerBtn').addEventListener('click', async () => {
+        const nextState = !currentNativeBannerEnabled;
+        const btn = document.getElementById('toggleNativeBannerBtn');
+        const note = document.getElementById('socialBarStatus');
+        btn.disabled = true;
+        try {
+          const res = await api('/api/admin/ads/native-banner', {
+            method: 'POST',
+            body: JSON.stringify({ enabled: nextState })
+          });
+          renderNativeBannerControl(res.nativeBannerEnabled);
+          note.textContent = res.nativeBannerEnabled
+            ? 'Native Banner turned ON! Active immediately on Home & Setup.'
+            : 'Native Banner turned OFF! Hidden immediately.';
+        } catch (err) {
+          note.textContent = err.message || 'Failed to update Native Banner.';
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
