@@ -30,7 +30,7 @@
       faq2A: 'No. Conversations are ephemeral and deleted immediately when either user leaves.',
       faq3Q: 'Can I match with Bangladesh or Worldwide users?',
       faq3A: 'Yes! On the setup screen you can choose Worldwide or Only Bangladesh and optionally add shared interest tags.',
-      beforeYouStart: 'Before you start',
+      beforeYouStart: 'Quick Chat Rules',
       r1: 'You must be 18 or older to chat here.',
       r2: 'No harassment, threats, bullying, or hate speech.',
       r3: 'Keep it clean—no explicit or sexual content.',
@@ -101,7 +101,7 @@
       faq2A: 'না। যে কেউ চ্যাট ছাড়লেই মেসেজ সাথে সাথে মুছে যায়।',
       faq3Q: 'বাংলাদেশ বা বিশ্বব্যাপী ম্যাচ করা যাবে?',
       faq3A: 'হ্যাঁ! সেটআপ স্ক্রিন থেকে Worldwide বা Only Bangladesh এবং পছন্দের টপিক বেছে নিতে পারবেন।',
-      beforeYouStart: 'শুরু করার আগে',
+      beforeYouStart: 'চ্যাট শুরুর নিয়মাবলী',
       r1: 'এখানে চ্যাট করতে আপনার বয়স ১৮ বা তার বেশি হতে হবে।',
       r2: 'কোনো হয়রানি, হুমকি বা গালিগালাজ করা যাবে না।',
       r3: 'শালীন থাকুন—কোনো অশ্লীল কনটেন্ট দেবেন না।',
@@ -792,7 +792,18 @@
     card.appendChild(actions);
     card.appendChild(saveBtn);
     el.messagesList.appendChild(card);
+
+    // Golden Conversion Spot: Soft Two Strangers+ Promo Card on Chat Disconnect
+    const plusCard = document.createElement('div');
+    plusCard.className = 'plus-chat-end-card';
+    plusCard.innerHTML = `
+      <div class="pce-text">✨ আরও দ্রুত চ্যাট করতে ও মনের কথা পড়তে চান?</div>
+      <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" class="pce-btn">Two Strangers+-এ যান →</a>
+    `;
+    el.messagesList.appendChild(plusCard);
+
     scrollToBottom();
+    if (typeof maybeShowPlusPromoOnDisconnect === 'function') maybeShowPlusPromoOnDisconnect();
   }
 
   function resetSkipConfirm() {
@@ -1810,6 +1821,71 @@
       }
     } catch {}
   })();
+
+  // Soft Two Strangers+ Promo Top Bar & Occasional Dismissible Popup (Soft Mode Only)
+  const plusTopBar = document.getElementById('plusTopBar');
+  const closePlusTopBarBtn = document.getElementById('closePlusTopBarBtn');
+  const plusPromoModal = document.getElementById('plusPromoModal');
+  const closePlusPromoBtn = document.getElementById('closePlusPromoBtn');
+
+  if (sessionStorage.getItem('plus_bar_closed') === '1' && plusTopBar) {
+    plusTopBar.classList.add('hidden');
+    document.body.classList.remove('has-plus-bar');
+  }
+  if (closePlusTopBarBtn && plusTopBar) {
+    closePlusTopBarBtn.addEventListener('click', () => {
+      plusTopBar.classList.add('hidden');
+      document.body.classList.remove('has-plus-bar');
+      sessionStorage.setItem('plus_bar_closed', '1');
+    });
+  }
+
+  let plusPromoDisconnectCount = 0;
+  let lastPlusPromoTs = Number(sessionStorage.getItem('plus_promo_last_ts') || 0);
+  const PLUS_PROMO_COOLDOWN_MS = 180000; // 3 minutes between occasional popups
+
+  function showPlusPromoModal() {
+    if (!plusPromoModal) return;
+    // Don't interrupt an active typing conversation or another open modal
+    if (el.agePopupModal && !el.agePopupModal.classList.contains('hidden')) return;
+    if (el.reportModal && !el.reportModal.classList.contains('hidden')) return;
+    if (el.friendsModal && !el.friendsModal.classList.contains('hidden')) return;
+    lastPlusPromoTs = Date.now();
+    sessionStorage.setItem('plus_promo_last_ts', String(lastPlusPromoTs));
+    plusPromoModal.classList.remove('hidden');
+  }
+
+  function closePlusPromoModal() {
+    if (plusPromoModal) plusPromoModal.classList.add('hidden');
+  }
+
+  function maybeShowPlusPromoOnDisconnect() {
+    plusPromoDisconnectCount += 1;
+    if (plusPromoDisconnectCount % 2 === 0 && Date.now() - lastPlusPromoTs >= PLUS_PROMO_COOLDOWN_MS) {
+      setTimeout(() => {
+        if (chatState === 'disconnected') showPlusPromoModal();
+      }, 900);
+    }
+  }
+
+  if (closePlusPromoBtn) closePlusPromoBtn.addEventListener('click', closePlusPromoModal);
+  if (plusPromoModal) {
+    plusPromoModal.addEventListener('click', (e) => {
+      if (e.target === plusPromoModal) closePlusPromoModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && plusPromoModal && !plusPromoModal.classList.contains('hidden')) {
+      closePlusPromoModal();
+    }
+  });
+
+  // Show soft welcome promo once ~6s after arrival (never interrupts active chat)
+  if (Date.now() - lastPlusPromoTs >= PLUS_PROMO_COOLDOWN_MS) {
+    setTimeout(() => {
+      if (chatState === 'lobby') showPlusPromoModal();
+    }, 6000);
+  }
 
   applyTheme();
   applyLanguage();

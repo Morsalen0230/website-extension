@@ -101,12 +101,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=17" />
+  <link rel="stylesheet" href="/styles.css?v=18" />
   <link rel="preload" href="/socket.io/socket.io.js" as="script" />
   <!-- ADSENSE_HEAD -->
 </head>
-<body>
-  <!-- Floating Minimal Top-Right Controls (shown on Landing & Before You Start) -->
+<body class="has-plus-bar">
+  <!-- Slim Sticky Emerald Announcement Bar -> Two Strangers+ -->
+  <div id="plusTopBar" class="plus-top-bar" role="region" aria-label="New site announcement">
+    <div class="plus-top-inner">
+      <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" class="plus-top-link">
+        <span class="plus-top-text">✨ আমাদের নতুন সাইট <strong>Two Strangers+</strong> চালু হয়েছে (মনের কথা ওয়াল + ফাস্ট চ্যাট)</span>
+        <span class="plus-top-cta">এখনই যান →</span>
+      </a>
+      <button type="button" id="closePlusTopBarBtn" class="plus-top-close" aria-label="Close banner">✕</button>
+    </div>
+  </div>
+
+  <!-- Floating Minimal Top-Right Controls -->
   <header class="top-floating" id="topFloating">
     <button type="button" class="float-btn" id="langToggle" title="Switch Language (EN / বাংলা)">
       <span id="langLabel">বাংলা</span>
@@ -174,6 +185,11 @@
               </svg>
             </button>
           </div>
+
+          <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" class="btn-try-plus-home">
+            <span class="btp-badge">NEW</span>
+            <span>Try Two Strangers+ (60 KB App) ↗</span>
+          </a>
 
           <div class="pill-badge-row">
             <span class="mint-pill">
@@ -276,14 +292,14 @@
     </section>
   </main>
 
-  <!-- VIEW 2: BEFORE YOU START (NO CAPTCHA, NO INLINE 18+ CHECKBOX) -->
+  <!-- VIEW 2: QUICK CHAT RULES -->
   <section id="setupView" class="setup-stage hidden">
     <div class="setup-wrap">
       <button type="button" class="back-heading" id="backToHomeBtn">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
-        <span data-i18n="beforeYouStart">Before you start</span>
+        <span data-i18n="beforeYouStart">Quick Chat Rules</span>
       </button>
 
       <!-- Rules Card with Pill Tags -->
@@ -635,23 +651,23 @@
       <div id="friendsListWrap" class="friends-list-wrap"></div>
 
       <div id="friendsEmptyState" class="friends-empty">
-        <strong>No friends yet.</strong>
-        <p>Start a chat. After just 1 message, tap the <strong>👤+</strong> icon in the header to send a friend request. When they accept, they show up here so you can chat again anytime.</p>
-        <p class="friends-sub-note">Your friends are saved in this browser. Clearing browser data removes them—save your backup code below to restore them anytime.</p>
+        <strong>No contacts saved yet.</strong>
+        <p>Start a conversation, send a message, and tap the <strong>👤+</strong> icon at the top to send a friend invite. Accepted friends appear here for easy reconnecting later.</p>
+        <p class="friends-sub-note">Your contact list stays locally in this browser. If you clear browser storage or switch phones, use your transfer key below to bring them back.</p>
       </div>
 
       <div class="backup-box">
-        <div class="backup-title">▼ Keep your friends safe: backup code</div>
-        <p class="backup-desc">Save this code somewhere private. On another device or browser, enter it below and tap <strong>Use code</strong> to restore your identity.</p>
+        <div class="backup-title">🔑 Device Transfer Key</div>
+        <p class="backup-desc">Store this key somewhere private so you can move your saved contacts to another browser or phone anytime using <strong>Restore key</strong>.</p>
         <div class="backup-code-box" id="myBackupCode">----</div>
-        <button type="button" class="btn-copy-code" id="copyBackupCodeBtn">Copy code</button>
+        <button type="button" class="btn-copy-code" id="copyBackupCodeBtn">Copy key</button>
         <div class="backup-warn">
-          <strong>Never share this code with anyone, not even with us.</strong> Anyone with this code can chat as you.
+          <strong>Keep this key strictly private—our team will never request it.</strong> Anyone holding this key can access your saved contact identity.
         </div>
-        <div class="backup-restore-label">I have a code</div>
+        <div class="backup-restore-label">Restore from an existing key</div>
         <div class="backup-restore-row">
           <input type="text" id="restoreCodeInput" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="32" autocomplete="off" />
-          <button type="button" class="btn-use-code" id="useBackupCodeBtn">Use code</button>
+          <button type="button" class="btn-use-code" id="useBackupCodeBtn">Restore key</button>
         </div>
       </div>
 
@@ -695,7 +711,27 @@
     </div>
   </div>
 
+  <!-- SOFT PROMO POPUP: NEW VERSION TWO STRANGERS+ (Always dismissible via × or Stay here) -->
+  <div id="plusPromoModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="plusPromoTitle">
+    <div class="modal-card plus-promo-card">
+      <button type="button" class="plus-promo-x" id="closePlusPromoBtn" aria-label="Close">✕</button>
+      <div class="plus-promo-body">
+        <span class="plus-promo-pill">✨ নতুন ভার্সন চালু হয়েছে</span>
+        <h2 id="plusPromoTitle" class="plus-promo-title">Two Strangers+</h2>
+        <p class="plus-promo-sub">আমাদের নতুন ও আরও ফাস্ট ওয়েবসাইটে এখনই জয়েন করুন!</p>
+        <ul class="plus-promo-list">
+          <li>⚡ সুপার ফাস্ট ১-অন-১ র‍্যান্ডম চ্যাট (লগইন ছাড়াই)</li>
+          <li>💬 নাম গোপন রেখে মনের কথা ওয়াল ও পরামর্শ</li>
+          <li>📱 মাত্র <strong>৬০ কেবি</strong> লাইট অ্যাপ — ফোনে জায়গা নেয় না</li>
+        </ul>
+        <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" id="goPlusPromoBtn" class="btn-plus-primary">
+          নতুন সাইটে যান (twostrangersplus.com) →
+        </a>
+      </div>
+    </div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=18"></script>
 </body>
 </html>
