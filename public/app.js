@@ -797,8 +797,8 @@
     const plusCard = document.createElement('div');
     plusCard.className = 'plus-chat-end-card';
     plusCard.innerHTML = `
-      <div class="pce-text">✨ এই ওয়েবসাইটটি শীঘ্রই বন্ধ হয়ে যাবে — আমাদের নতুন ওয়েবসাইটে জয়েন হোন</div>
-      <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" class="pce-btn">Two Strangers+-এ যান →</a>
+      <div class="pce-text">✨ এই ওয়েবসাইটটি শীঘ্রই বন্ধ হয়ে যাবে — আমাদের নতুন ওয়েবসাইটে যেতে Google-এ সার্চ করুন: <strong>two strangers bd plus</strong></div>
+      <a href="https://twostrangersplus.com/" target="_blank" rel="noopener" class="pce-btn">twostrangersplus.com →</a>
     `;
     el.messagesList.appendChild(plusCard);
 
