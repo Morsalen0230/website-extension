@@ -1845,13 +1845,7 @@
   const PLUS_PROMO_COOLDOWN_MS = 5 * 60 * 1000; // Every 5 minutes
 
   function showPlusPromoModal() {
-    if (!plusPromoModal || !plusPromoModal.classList.contains('hidden')) return;
-    if (el.agePopupModal && !el.agePopupModal.classList.contains('hidden')) return;
-    if (el.reportModal && !el.reportModal.classList.contains('hidden')) return;
-    if (el.friendsModal && !el.friendsModal.classList.contains('hidden')) return;
-    lastPlusPromoTs = Date.now();
-    sessionStorage.setItem('plus_promo_last_ts', String(lastPlusPromoTs));
-    plusPromoModal.classList.remove('hidden');
+    return;
   }
 
   function closePlusPromoModal() {
