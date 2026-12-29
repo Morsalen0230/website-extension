@@ -80,6 +80,97 @@ const renderedIndexHtml = rawIndexHtml
   .replace('<!-- AD_SLOT_1 -->', adSlot1Snippet);
 
 app.set('trust proxy', 1);
+
+// VPN-Proof Hard Ban (IP + Persistent Device Cookie ts_dev_id, saved to disk)
+const HARD_BANS_FILE = path.join(__dirname, 'hard-bans.json');
+const hardBannedKeys = new Map(); // key ("ip:..." or "dev:...") -> untilTs
+try {
+  if (fs.existsSync(HARD_BANS_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(HARD_BANS_FILE, 'utf8'));
+    if (saved && typeof saved === 'object') {
+      const now = Date.now();
+      for (const [k, until] of Object.entries(saved)) {
+        if (Number(until) > now) hardBannedKeys.set(k, Number(until));
+      }
+    }
+  }
+} catch {}
+function saveHardBansToDisk() {
+  const now = Date.now();
+  const obj = {};
+  for (const [k, until] of hardBannedKeys.entries()) {
+    if (until > now) obj[k] = until;
+    else hardBannedKeys.delete(k);
+  }
+  try { fs.writeFile(HARD_BANS_FILE, JSON.stringify(obj), 'utf8', () => {}); } catch {}
+}
+function parseCookiesSimple(hdr) {
+  const out = {};
+  const raw = String(hdr || '');
+  if (!raw) return out;
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (k) out[k] = v;
+  }
+  return out;
+}
+function getReqIpHard(req) {
+  const cf = req.headers['cf-connecting-ip'];
+  if (typeof cf === 'string' && cf.trim()) return cf.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
+  return req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+function getDeviceIdFromCookieHeader(cookieHeader) {
+  const c = parseCookiesSimple(cookieHeader).ts_dev_id || '';
+  return /^[a-zA-Z0-9_-]{8,48}$/.test(c) ? c : '';
+}
+function isHardBanned(ip, devId) {
+  const now = Date.now();
+  if (ip) {
+    const u = hardBannedKeys.get('ip:' + ip) || 0;
+    if (u > now) return u - now;
+  }
+  if (devId) {
+    const u = hardBannedKeys.get('dev:' + devId) || 0;
+    if (u > now) return u - now;
+  }
+  return 0;
+}
+function applyHardBan(ip, devId, durationMs) {
+  const until = Date.now() + durationMs;
+  if (ip && ip !== 'unknown') hardBannedKeys.set('ip:' + ip, until);
+  if (devId) hardBannedKeys.set('dev:' + devId, until);
+  saveHardBansToDisk();
+}
+function removeHardBan(ip) {
+  if (ip) hardBannedKeys.delete('ip:' + ip);
+  saveHardBansToDisk();
+}
+
+app.use((req, res, next) => {
+  if (req.path.startsWith('/admin') || req.path.startsWith('/api/admin')) return next();
+  const ip = getReqIpHard(req);
+  let devId = getDeviceIdFromCookieHeader(req.headers && req.headers.cookie);
+  if (!devId) {
+    devId = 'd' + require('crypto').randomBytes(8).toString('hex');
+    res.setHeader('Set-Cookie', 'ts_dev_id=' + devId + '; Path=/; Max-Age=31536000; SameSite=Lax');
+  }
+  if (isHardBanned(ip, devId) > 0) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.path.startsWith('/api/')) {
+      return res.status(403).json({ error: 'আপনার ডিভাইস/আইপি ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' });
+    }
+    return res.status(403).type('text/html; charset=utf-8').send(
+      '<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access Restricted</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:24px;text-align:center}.box{max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:28px 24px}h1{margin:0 0 10px;font-size:1.3rem;color:#f87171}p{margin:0;color:#cbd5e1;font-size:0.95rem;line-height:1.55}</style></head><body><div class="box"><h1>আপনার অ্যাক্সেস সীমিত করা হয়েছে</h1><p>কমিউনিটি নিয়ম ভঙ্গের কারণে আপনার ডিভাইস ও আইপি ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে। নির্ধারিত সময় পর আবার চেষ্টা করুন।</p></div></body></html>'
+    );
+  }
+  return next();
+});
+
 app.use(express.json({ limit: '16kb' }));
 
 // ============================================================
@@ -559,12 +650,17 @@ app.post('/api/admin/ban', (req, res) => {
   rec.quietUntil = Date.now() + durationMs;
   rec.reports = Math.max(rec.reports, REPORTS_FOR_QUIET_ZONE);
 
+  applyHardBan(ip, '', durationMs);
   for (const [sid, st] of userState.entries()) {
     if (st.ip === ip) {
+      if (st.deviceId) applyHardBan(ip, st.deviceId, durationMs);
       removeFromQueue(sid);
       leaveCurrentRoom(sid, true, 'stranger_removed');
       const s = io.sockets.sockets.get(sid);
-      if (s) s.emit('quiet_zone', { remainingMs: durationMs });
+      if (s) {
+        s.emit('quiet_zone', { remainingMs: durationMs });
+        try { s.disconnect(true); } catch {}
+      }
     }
   }
   return res.json({ ok: true, ip, minutes });
@@ -579,6 +675,7 @@ app.post('/api/admin/unban', (req, res) => {
     rec.quietUntil = 0;
     rec.reports = 0;
   }
+  removeHardBan(ip);
   return res.json({ ok: true, ip });
 });
 
@@ -793,16 +890,41 @@ setInterval(flushReportsToDisk, 15000);
 process.on('SIGTERM', () => { flushReportsToDisk(); });
 process.on('SIGINT', () => { flushReportsToDisk(); });
 
-const QUIET_ZONE_DURATION_MS = 5 * 60 * 1000;
+const QUIET_ZONE_DURATION_MS = 24 * 60 * 60 * 1000;
 const REPORTS_FOR_QUIET_ZONE = 3;
 const MAX_MSG_LENGTH = 1000;
 const RATE_LIMIT_WINDOW_MS = 5000;
 const RATE_LIMIT_MAX_MSGS = 6;
 
+function normalizeForStrictFilter(text) {
+  const raw = String(text || '').replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+  const deSplit = raw.replace(/([A-Za-z\u0980-\u09FF])["'`*_~•·\-./\\|]+(?=[A-Za-z\u0980-\u09FF])/g, '$1');
+  const leet = deSplit.toLowerCase().replace(/0/g, 'o').replace(/3/g, 'e').replace(/@/g, 'a').replace(/\$/g, 's').replace(/1/g, 'i').replace(/!/g, 'i');
+  const squeezed = leet.replace(/([a-z])\1{2,}/g, '$1');
+  return { raw, deSplit, leet, squeezed };
+}
+
+const STRICT_LATIN_RE = /\b(bal|baal|baler|baaler|sauwa|shauwa|sawa|shawa|magi|maagi|magir|khanki|khankir|cuda|cudi|coda|codi|chuda|chudi|choda|chodo|chud|chudai|chudbo|madarcod|madarchod|madarchud|banchod|bainchod|bokachoda|voda|bhoda|buda|gud|guder|dhon|nunu|bara|kuttar|haramjada|randi|besha|beshya|nangta|nengta|dudu|choti|bichi|pacha|lingo|joni|ston|hostomoithun|sx|sex|sexy|sexx|sexchat|sext|sexting|nude|nudes|naked|horny|hrny|horni|porn|porno|pornhub|xvideos|xnxx|xhamster|brazzers|xxx|nsfw|boob|boobs|tits|nipple|pussy|dick|cock|penis|vagina|clit|cunt|anal|blowjob|handjob|cum|cumshot|sperm|semen|orgasm|masturbat\w*|fap|boner|fuck|fck|fuk|fucked|fucking|fucker|motherfucker|bitch|slut|whore|prostitut\w*|escort|dildo|onlyfans|hijla|hijra|putki|bhosdike|chutiya|lauda|gaand|inbx)\b/i;
+const STRICT_BANGLA_STEM_RE = /(চুদা|চুদি|চোদা|চোদি|চুদে|চোদনা|চোদন|চুদ|চোদ|চূদ|ঠাপা|ঠাপি|ঠাপ|মাদারচোদ|বাইনচোদ|বোকাচোদা|মাগি|মাগী|খানকি|খানকী|ভোদা|ভুদা|গুদের|গুদ|বাঁড়া|বাড়া|বালের|ধোন|রান্ডি|রাণ্ডি|বেশ্যা|সাওয়া|শাওয়া|শালার|হারামি|হারামজাদা|কুত্তার|শুয়োর|শুওর|হিজলা|হিজড়া|হিলাই|হিলাও|পর্ণ|পর্ন|সেক্স|ন্যুড|নগ্ন|পুটকি|দুদু|গোপনাঙ্গ|সুডোল|যৌনাঙ্গ|পুরুষাঙ্গ|স্তন|হস্তমৈথুন|স্বপ্নদোষ|বীর্য|লিঙ্গ|যোনি)/;
+const STRICT_BANGLISH_STEM_RE = /(chuda|chudi|choda|chodi|chude|chodna|madarchod|maderchod|bainchod|behenchod|bokachoda|khanki|khanky|bhoda|voda|guder|baler|randi|beshya|harami|haramjada|kuttar|shuor|hijla|hijra|hilai|hilao|putki|bhosdike|chutiya|lauda|gaand|sexchat|horny|farabi[\s'’._-]*s?[\s._-]*bot|bot\s+here|fariya.*(http|www\.|\.com|\.xyz|t\.me|wa\.me))/i;
+const STRICT_HYBRID_RE = /(চু\s*d|চো\s*d|চ\s*u\s*d|মা\s*g\s*i|খা\s*n\s*k|ভো\s*d|ভু\s*d|গু\s*d|বাঁ\s*r|রা\s*n\s*d|বে\s*s\s*h|chu\s*দ|cho\s*দ|ma\s*গি|khan\s*কি|vo\s*দা)/i;
+const STRICT_LINK_BLOCK_RE = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com\/|youtu\.be\/|[a-z0-9-]+\.(com|net|org|xyz|top|site|click|shop|vip|xxx|sex|porn|live|website|online|info|me|io|tv)\b)/i;
+
+function isStrictlyBlockedChatMsg(text) {
+  const { raw, deSplit, leet, squeezed } = normalizeForStrictFilter(text);
+  const low = raw.toLowerCase();
+  if (STRICT_LINK_BLOCK_RE.test(low) && !low.includes('twostrangersplus.com')) return true;
+  if (
+    STRICT_LATIN_RE.test(raw) || STRICT_LATIN_RE.test(deSplit) || STRICT_LATIN_RE.test(leet) || STRICT_LATIN_RE.test(squeezed)
+    || STRICT_BANGLA_STEM_RE.test(raw) || STRICT_BANGLA_STEM_RE.test(deSplit)
+    || STRICT_BANGLISH_STEM_RE.test(raw) || STRICT_BANGLISH_STEM_RE.test(deSplit) || STRICT_BANGLISH_STEM_RE.test(leet) || STRICT_BANGLISH_STEM_RE.test(squeezed)
+    || STRICT_HYBRID_RE.test(raw) || STRICT_HYBRID_RE.test(deSplit)
+  ) return true;
+  return false;
+}
+
 const BLOCKED_PATTERNS = [
-  /\b(sex|sexy|horny|porn|nude|nudes|boobs|pussy|dick|cock|fuck\s*you|motherfucker|bitch|cunt|slut|whore)\b/i,
-  /\b(magi|khanki|chuda|chudi|chodo|madarcod|madarchod|madarchud|banchod|bainchod|bokachoda|bara|bal)\b/i,
-  /(https?:\/\/[^\s]+){2,}/i
+  { test: (t) => isStrictlyBlockedChatMsg(t) }
 ];
 
 const AUTO_FLAG_LINK_RE = /(https?:\/\/[^\s]+|\bwww\.[^\s]+|\b(?:t\.me|wa\.me|bit\.ly|tinyurl\.com|instagram\.com|facebook\.com|fb\.com|snapchat\.com|telegram\.me)\/[^\s]*|\b[a-z0-9-]+\.(?:com|net|org|xyz|live|online|website|site|shop|info|top|me|gg|io|bd)\b)/i;
@@ -1131,6 +1253,13 @@ function cancelPendingForSocket(socketId) {
 
 io.on('connection', (socket) => {
   const clientIp = getClientIp(socket);
+  const clientDevId = getDeviceIdFromCookieHeader(socket.handshake && socket.handshake.headers && socket.handshake.headers.cookie);
+  const hardLeft = isHardBanned(clientIp, clientDevId);
+  if (hardLeft > 0) {
+    socket.emit('quiet_zone', { remainingMs: hardLeft });
+    try { socket.disconnect(true); } catch {}
+    return;
+  }
   const clientCountry = getClientCountry(socket);
   recordSocketVisit(clientIp);
 
@@ -1143,6 +1272,7 @@ io.on('connection', (socket) => {
     msgTimestamps: [],
     strikes: 0,
     ip: clientIp,
+    deviceId: clientDevId,
     country: clientCountry,
     clientKey: null
   });
@@ -1524,9 +1654,11 @@ io.on('connection', (socket) => {
       rec.reports += 1;
       if (rec.reports >= REPORTS_FOR_QUIET_ZONE) {
         rec.quietUntil = Date.now() + QUIET_ZONE_DURATION_MS;
+        applyHardBan(partnerState.ip, partnerState.deviceId || '', QUIET_ZONE_DURATION_MS);
         const partnerSocket = io.sockets.sockets.get(partnerId);
         if (partnerSocket) {
           partnerSocket.emit('quiet_zone', { remainingMs: QUIET_ZONE_DURATION_MS });
+          try { partnerSocket.disconnect(true); } catch {}
         }
       }
     }
