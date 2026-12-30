@@ -898,29 +898,30 @@ const RATE_LIMIT_MAX_MSGS = 6;
 
 function normalizeForStrictFilter(text) {
   const raw = String(text || '').replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
-  const deSplit = raw.replace(/([A-Za-z\u0980-\u09FF])["'`*_~•·\-./\\|]+(?=[A-Za-z\u0980-\u09FF])/g, '$1');
-  const leet = deSplit.toLowerCase().replace(/0/g, 'o').replace(/3/g, 'e').replace(/@/g, 'a').replace(/\$/g, 's').replace(/1/g, 'i').replace(/!/g, 'i');
+  const deSplit = raw.replace(/([A-Za-z\u0980-\u09FF])["'`*_~•·\-./\\|%]+(?=[A-Za-z\u0980-\u09FF])/g, '$1');
+  const hashAsD = deSplit.toLowerCase().replace(/#/g, 'd');
+  const leet = hashAsD.replace(/0/g, 'o').replace(/3/g, 'e').replace(/@/g, 'a').replace(/\$/g, 's').replace(/1/g, 'i').replace(/!/g, 'i');
   const squeezed = leet.replace(/([a-z])\1{2,}/g, '$1');
-  return { raw, deSplit, leet, squeezed };
+  return { raw, deSplit, hashAsD, leet, squeezed };
 }
 
-const STRICT_LATIN_RE = /\b(bal|baal|baler|baaler|sauwa|shauwa|sawa|shawa|magi|maagi|magir|khanki|khankir|cuda|cudi|coda|codi|chuda|chudi|choda|chodo|chud|chudai|chudbo|madarcod|madarchod|madarchud|banchod|bainchod|bokachoda|voda|bhoda|buda|gud|guder|dhon|nunu|bara|kuttar|haramjada|randi|besha|beshya|nangta|nengta|dudu|choti|bichi|pacha|lingo|joni|ston|hostomoithun|sx|sex|sexy|sexx|sexchat|sext|sexting|nude|nudes|naked|horny|hrny|horni|porn|porno|pornhub|xvideos|xnxx|xhamster|brazzers|xxx|nsfw|boob|boobs|tits|nipple|pussy|dick|cock|penis|vagina|clit|cunt|anal|blowjob|handjob|cum|cumshot|sperm|semen|orgasm|masturbat\w*|fap|boner|fuck|fck|fuk|fucked|fucking|fucker|motherfucker|bitch|slut|whore|prostitut\w*|escort|dildo|onlyfans|hijla|hijra|putki|bhosdike|chutiya|lauda|gaand|inbx)\b/i;
+const STRICT_LATIN_RE = /\b(bal|baal|baler|baaler|sauwa|shauwa|sawa|shawa|hawwar|hauwar|magi|maagi|magir|mgi|mgir|khanki|khankir|khnki|khnkir|cuda|cudi|coda|codi|chuda|chudi|choda|chodo|chodu|chudu|chud|chudai|chudbo|chuida|maranir|chudmaran\w*|madarcod|madarchod|madarchud|banchod|bainchod|bokachoda|voda|bhoda|buda|vh9cd|bh9cd|vhcd|bhcd|gud|guder|dhon|nunu|bara|kuttar|haramjada|randi|besha|beshya|nangta|nengta|dud|dudh|dudu|choti|bichi|pacha|lingo|joni|ston|hostomoithun|sx|sex|sexy|sexi|saxy|sxy|sexx|sexchat|sext|sexting|nude|nudes|naked|horny|hrny|horni|porn|porno|pornhub|xvideos|xnxx|xhamster|brazzers|xxx|nsfw|boob|boobs|tits|nipple|pussy|dick|cock|penis|vagina|clit|cunt|anal|blowjob|handjob|cum|cumshot|sperm|semen|orgasm|masturbat\w*|fap|boner|fuck|fck|fk|fuk|fucked|fucking|fucker|motherfucker|bitch|slut|whore|prostitut\w*|escort|dildo|onlyfans|hijla|hijra|putki|bhosdike|chutiya|lauda|gaand|inbx)\b/i;
 const STRICT_BANGLA_STEM_RE = /(চুদা|চুদি|চোদা|চোদি|চুদে|চোদনা|চোদন|চুদ|চোদ|চূদ|ঠাপা|ঠাপি|ঠাপ|মাদারচোদ|বাইনচোদ|বোকাচোদা|মাগি|মাগী|খানকি|খানকী|ভোদা|ভুদা|গুদের|গুদ|বাঁড়া|বাড়া|বালের|ধোন|রান্ডি|রাণ্ডি|বেশ্যা|সাওয়া|শাওয়া|শালার|হারামি|হারামজাদা|কুত্তার|শুয়োর|শুওর|হিজলা|হিজড়া|হিলাই|হিলাও|পর্ণ|পর্ন|সেক্স|ন্যুড|নগ্ন|পুটকি|দুদু|গোপনাঙ্গ|সুডোল|যৌনাঙ্গ|পুরুষাঙ্গ|স্তন|হস্তমৈথুন|স্বপ্নদোষ|বীর্য|লিঙ্গ|যোনি)/;
-const STRICT_BANGLISH_STEM_RE = /(chuda|chudi|choda|chodi|chude|chodna|madarchod|maderchod|bainchod|behenchod|bokachoda|khanki|khanky|bhoda|voda|guder|baler|randi|beshya|harami|haramjada|kuttar|shuor|hijla|hijra|hilai|hilao|putki|bhosdike|chutiya|lauda|gaand|sexchat|horny|farabi[\s'’._-]*s?[\s._-]*bot|bot\s+here|fariya.*(http|www\.|\.com|\.xyz|t\.me|wa\.me))/i;
+const STRICT_BANGLISH_STEM_RE = /(chuda|chudi|choda|chodi|chude|chodu|chudu|chuida|chodna|chudmaran|maranir|madarchod|maderchod|bainchod|behenchod|bokachoda|khanki|khanky|khnkir|khnki|mgir|hawwar|bhoda|voda|vh[09o*]cd|bh[09o*]cd|guder|baler|randi|beshya|harami|haramjada|kuttar|shuor|hijla|hijra|hilai|hilao|putki|bhosdike|chutiya|lauda|gaand|sexchat|horny|farabi[\s'’._-]*s?[\s._-]*bot|bot\s+here|fariya.*(http|www\.|\.com|\.xyz|t\.me|wa\.me))/i;
 const STRICT_HYBRID_RE = /(চু\s*d|চো\s*d|চ\s*u\s*d|মা\s*g\s*i|খা\s*n\s*k|ভো\s*d|ভু\s*d|গু\s*d|বাঁ\s*r|রা\s*n\s*d|বে\s*s\s*h|chu\s*দ|cho\s*দ|ma\s*গি|khan\s*কি|vo\s*দা)/i;
-const STRICT_SOLICIT_RE = /(18\s*\+|21\s*\+|dirty\s*(?:chat|talk|fun|mind|story)|dark\s*(?:chat|talk|fun)|adult\s*(?:chat|fun|talk|girl|gril|boy|video|pic)|hot\s*(?:girl|gril|boy|chat|call|pic|pics|photo|photos|video|videos|talk|story|aunty|bhabi|vabi|mom)|private\s*(?:photo|photos|pic|pics|video|videos|chat|fun|part|show)|body\s*show|cam\s*show|video\s*call|vc\s*(?:kor|korbo|fun|girl|paid)|room\s*date|hotel\s*date|night\s*(?:fun|stand|partner|chat)|paid\s*(?:fun|service|vc|chat|meet|girl)|sugar\s*(?:daddy|baby|mommy)|sharirik\s*(?:chahida|somporko|sukh|milon)|voice\s*(?:sex|fun|moan)|need\s+(?:a\s+)?(?:18\+?\s*|hot\s*|adult\s*|hrny\s*|horny\s*|naughty\s*|dirty\s*)?(?:gir[ls]{1,3}|gril[s]?|bhabi|aunty)|looking\s+for\s+(?:a\s+)?(?:18\+?\s*|hot\s*|adult\s*|hrny\s*|horny\s*|naughty\s*|dirty\s*)?(?:gir[ls]{1,3}|gril[s]?|bhabi|aunty)|apu\s*need|come\s*to\s*inb?o?x)/i;
+const STRICT_SOLICIT_RE = /(18\s*\+|21\s*\+|dirty\s*(?:girl|gril|boy|woman|meye|chele|chat|talk|fun|mind|story)|nasty\s*(?:girl|gril|boy|woman|meye|chele|chat|talk|fun)|(?:open\s*minded|unfiltered|raw)\s*(?:girl|gril|meye|chat|talk|fun)|unfiltered\s*raw|bad\s*intention|dark\s*(?:chat|talk|fun)|adult\s*(?:chat|fun|talk|girl|gril|boy|video|pic)|hot\s*(?:girl|gril|boy|chat|call|pic|pics|photo|photos|video|videos|talk|story|aunty|bhabi|vabi|mom)|private\s*(?:photo|photos|pic|pics|video|videos|chat|fun|part|show)|body\s*show|cam\s*show|video\s*call|vc\s*(?:kor|korbo|fun|girl|paid)|room\s*date|hotel\s*date|night\s*(?:fun|stand|partner|chat)|paid\s*(?:fun|service|vc|chat|meet|girl)|sugar\s*(?:daddy|baby|mommy)|sharirik\s*(?:chahida|somporko|sukh|milon)|voice\s*(?:sex|fun|moan)|need\s+(?:a\s+)?(?:18\+?\s*|hot\s*|adult\s*|hrny\s*|horny\s*|naughty\s*|dirty\s*|nasty\s*)?(?:gir[ls]{1,3}|gril[s]?|bhabi|aunty)|looking\s+for\s+(?:a\s+)?(?:18\+?\s*|hot\s*|adult\s*|hrny\s*|horny\s*|naughty\s*|dirty\s*|nasty\s*)?(?:gir[ls]{1,3}|gril[s]?|bhabi|aunty)|searching\s+for\s+(?:a\s+)?(?:18\+?\s*|hot\s*|adult\s*|hrny\s*|horny\s*|naughty\s*|dirty\s*|nasty\s*)?(?:gir[ls]{1,3}|gril[s]?|bhabi|aunty)|apu\s*need|come\s*to\s*inb?o?x)/i;
 const STRICT_LINK_BLOCK_RE = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com\/|youtu\.be\/|[a-z0-9-]+\.(com|net|org|xyz|top|site|click|shop|vip|xxx|sex|porn|live|website|online|info|me|io|tv|dev|app)\b)/i;
 
 function isStrictlyBlockedChatMsg(text) {
-  const { raw, deSplit, leet, squeezed } = normalizeForStrictFilter(text);
+  const { raw, deSplit, hashAsD, leet, squeezed } = normalizeForStrictFilter(text);
   const low = raw.toLowerCase();
   if (STRICT_LINK_BLOCK_RE.test(low) && !low.includes('twostrangersplus.com')) return true;
   if (
-    STRICT_LATIN_RE.test(raw) || STRICT_LATIN_RE.test(deSplit) || STRICT_LATIN_RE.test(leet) || STRICT_LATIN_RE.test(squeezed)
+    STRICT_LATIN_RE.test(raw) || STRICT_LATIN_RE.test(deSplit) || STRICT_LATIN_RE.test(hashAsD) || STRICT_LATIN_RE.test(leet) || STRICT_LATIN_RE.test(squeezed)
     || STRICT_BANGLA_STEM_RE.test(raw) || STRICT_BANGLA_STEM_RE.test(deSplit)
-    || STRICT_BANGLISH_STEM_RE.test(raw) || STRICT_BANGLISH_STEM_RE.test(deSplit) || STRICT_BANGLISH_STEM_RE.test(leet) || STRICT_BANGLISH_STEM_RE.test(squeezed)
+    || STRICT_BANGLISH_STEM_RE.test(raw) || STRICT_BANGLISH_STEM_RE.test(deSplit) || STRICT_BANGLISH_STEM_RE.test(hashAsD) || STRICT_BANGLISH_STEM_RE.test(leet) || STRICT_BANGLISH_STEM_RE.test(squeezed)
     || STRICT_HYBRID_RE.test(raw) || STRICT_HYBRID_RE.test(deSplit)
-    || STRICT_SOLICIT_RE.test(raw) || STRICT_SOLICIT_RE.test(deSplit) || STRICT_SOLICIT_RE.test(leet) || STRICT_SOLICIT_RE.test(squeezed)
+    || STRICT_SOLICIT_RE.test(raw) || STRICT_SOLICIT_RE.test(deSplit) || STRICT_SOLICIT_RE.test(hashAsD) || STRICT_SOLICIT_RE.test(leet) || STRICT_SOLICIT_RE.test(squeezed)
   ) return true;
   return false;
 }
