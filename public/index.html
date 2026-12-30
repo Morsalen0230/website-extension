@@ -349,8 +349,8 @@
             <div class="interests-title-wrap">
               <span class="interests-icon">#</span>
               <div>
-                <div class="interests-title" data-i18n="matchInterests">Match by interests</div>
-                <div class="interests-sub" data-i18n="matchInterestsSub">Meet people who like what you like</div>
+                <div class="interests-title" data-i18n="matchInterests">Filter by topics</div>
+                <div class="interests-sub" data-i18n="matchInterestsSub">Pair up over shared hobbies &amp; interests</div>
               </div>
             </div>
             <button type="button" class="btn-add-mini" id="toggleInterestsBtn" data-i18n="addBtn">Add</button>
@@ -411,7 +411,7 @@
         </svg>
         <div>
           <div class="chat-title-row">
-            <span id="chatStatusTitle">Looking for a stranger...</span>
+            <span id="chatStatusTitle">Searching for a partner...</span>
             <span class="status-mini-dot" id="statusDot"></span>
           </div>
           <div class="chat-online-sub">
@@ -492,7 +492,7 @@
           <span class="tl-green"></span>
           <span class="tl-red"></span>
         </div>
-        <p class="searching-label" data-i18n="lookingForStranger">Looking for someone to chat with...</p>
+        <p class="searching-label" data-i18n="lookingForStranger">Finding an active chat partner...</p>
         <button type="button" class="btn-cancel-pill" id="cancelSearchBtn" data-i18n="cancel">Cancel</button>
       </div>
 
@@ -657,17 +657,17 @@
       </div>
 
       <div class="backup-box">
-        <div class="backup-title">🔑 Device Transfer Key</div>
-        <p class="backup-desc">Store this key somewhere private so you can move your saved contacts to another browser or phone anytime using <strong>Restore key</strong>.</p>
+        <div class="backup-title">🔑 Contact Sync Key</div>
+        <p class="backup-desc">Save this private key to restore your contact list on a new phone or browser using <strong>Load key</strong>.</p>
         <div class="backup-code-box" id="myBackupCode">----</div>
         <button type="button" class="btn-copy-code" id="copyBackupCodeBtn">Copy key</button>
         <div class="backup-warn">
-          <strong>Keep this key strictly private—our team will never request it.</strong> Anyone holding this key can access your saved contact identity.
+          <strong>Private sync key — do not pass this to anyone.</strong> Staff will never ask for your key.
         </div>
-        <div class="backup-restore-label">Restore from an existing key</div>
+        <div class="backup-restore-label">Import an existing sync key</div>
         <div class="backup-restore-row">
           <input type="text" id="restoreCodeInput" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="32" autocomplete="off" />
-          <button type="button" class="btn-use-code" id="useBackupCodeBtn">Restore key</button>
+          <button type="button" class="btn-use-code" id="useBackupCodeBtn">Load key</button>
         </div>
       </div>
 
@@ -732,6 +732,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=22"></script>
+  <script src="/app.js?v=24"></script>
 </body>
 </html>
